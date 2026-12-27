@@ -97,8 +97,13 @@ class DocumentViewModel(
     fun selectProfile(value: String) = store.selectProfile(value)
     fun localReady() = store.localReady()
 
-    fun rebuild(local: Boolean, strokes: List<dev.olaf.oscanner.core.data.IgnoreInk> = emptyList(), ids: Set<Long> = state.value.pages.map { it.id }.toSet()) = work(Busy.Rebuilding) {
-        store.queueRebuild(documentId, strokes,ids,local)
+    fun repair(ids: Set<Long>) = work(Busy.Rebuilding) {
+        store.queueRebuild(documentId, emptyList(),ids,local=true,repair=true)
+        null
+    }
+
+    fun rebuild(local: Boolean, strokes: List<dev.olaf.oscanner.core.data.IgnoreInk> = emptyList(), ids: Set<Long> = state.value.pages.map { it.id }.toSet(), original: Boolean = false) = work(Busy.Rebuilding) {
+        store.queueRebuild(documentId, strokes,ids,local,original=original)
         null
     }
 

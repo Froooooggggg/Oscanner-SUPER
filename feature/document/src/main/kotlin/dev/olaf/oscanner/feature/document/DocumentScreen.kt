@@ -142,6 +142,7 @@ fun DocumentRoute(
     var local by rememberSaveable { mutableStateOf(false) }
     var profile by remember { mutableStateOf("") }
     var localReady by remember { mutableStateOf(false) }
+    var originalInput by rememberSaveable { mutableStateOf(true) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -224,7 +225,7 @@ fun DocumentRoute(
     if (masking) IgnoreEditor(scoped,scoped.indexOf(state.pages.getOrNull(pagerState.currentPage)).coerceAtLeast(0),savedInk.filter { it.page in ids },draftDir,{ masking = false },savedInk.filter { it.page !in ids }) { ink, start ->
         draft = ink
         masking = false
-        if (start) viewModel.rebuild(local, ink,ids)
+        if (start) viewModel.rebuild(local, ink,ids,originalInput)
     }
     LaunchedEffect(confirmRebuild) {
         if (confirmRebuild) {
@@ -242,6 +243,10 @@ fun DocumentRoute(
                         { Text(stringResource(R.string.local_q8)) }, enabled = localReady)
                     androidx.compose.material3.FilterChip(!local, { local = false },
                         { Text(stringResource(R.string.lan_pc)) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(originalInput, { originalInput = it })
+                    Text(stringResource(R.string.rebuild_original),style=MaterialTheme.typography.bodySmall)
                 }
                 Text(stringResource(if (local) R.string.local_detail else R.string.pc_detail))
                 if (local) TextButton({
@@ -263,7 +268,7 @@ fun DocumentRoute(
                 }
             }
         },
-        confirmButton = { TextButton({ confirmRebuild = false; viewModel.rebuild(local, savedInk,ids) }, enabled = (!local || localReady) && scoped.isNotEmpty() && draft?.size == savedInk.size) { Text(stringResource(R.string.rebuild_count,scoped.size)) } },
+        confirmButton = { TextButton({ confirmRebuild = false; viewModel.rebuild(local, savedInk,ids,originalInput) }, enabled = (!local || localReady) && scoped.isNotEmpty() && draft?.size == savedInk.size) { Text(stringResource(R.string.rebuild_count,scoped.size)) } },
         dismissButton = { TextButton({ confirmRebuild = false; onText(document.id, pagerState.currentPage) }) { Text(stringResource(R.string.pair_pc)) } },
     )
     val colors = MaterialTheme.colorScheme
@@ -580,7 +585,11 @@ fun DocumentRoute(
 @Composable
 private fun PageView(page: Page, work: PageWork?, onDelete: (() -> Unit)?, modifier: Modifier = Modifier) {
     // The full render once it exists; until then the small thumbnail or the original photo.
-    val path = page.renderPath ?: page.thumbPath ?: page.originalPath
+    val before = androidx.compose.runtime.remember(page.originalPath) {
+        java.io.File(java.io.File(page.originalPath).parentFile,"before.jpg").takeIf { it.isFile }
+    }
+    var compare by androidx.compose.runtime.remember(page.id) { mutableStateOf(false) }
+    val path = if (compare && before != null && page.edits.redactions.isEmpty()) before.path else page.renderPath ?: page.thumbPath ?: page.originalPath
     val image by rememberPageImage(path, maxSide = 2000)
     Box(modifier, contentAlignment = Alignment.Center) {
         val shown = image
@@ -612,6 +621,11 @@ private fun PageView(page: Page, work: PageWork?, onDelete: (() -> Unit)?, modif
         // Over the foot of the page while it's being redone, so it doesn't look stuck: the page
         // shown is the old one until then.
         val chip = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+        if (before != null && page.edits.redactions.isEmpty()) {
+            androidx.compose.material3.FilledTonalButton({ compare = !compare },Modifier.align(Alignment.BottomStart)) {
+                Text(stringResource(if (compare) R.string.after_repair else R.string.before_repair))
+            }
+        }
         when {
             work != null -> WorkChip(stringResource(workLabel(work, page)), chip)
             page.renderPath == null -> StatusChip(ProcessingState.Enhancing, chip)

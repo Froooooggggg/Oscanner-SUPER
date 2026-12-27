@@ -8,8 +8,8 @@ android {
     namespace = "dev.olaf.oscanner"
     defaultConfig {
         applicationId = "dev.olaf.oscanner"
-        versionCode = 39
-        versionName = "1.0.0"
+        versionCode = 40
+        versionName = "1.1.0"
     }
     applicationVariants.all {
         // Static shortcuts need the real package name, which differs for debug builds.
@@ -83,3 +83,7 @@ val noticeAssets = tasks.register<Sync>("prepareNoticeAssets") {
     into(layout.buildDirectory.dir("generated/noticeAssets"))
 }
 android.sourceSets["main"].assets.srcDir(noticeAssets)
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(noticeAssets)
+}

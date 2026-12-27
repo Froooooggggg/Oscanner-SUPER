@@ -1,4 +1,4 @@
-# OscannerSUPER 1.0.0
+# OscannerSUPER 1.1.0
 
 Modified by Froooooggggg with AI assistance from ChatGPT on 2026-12-27.
 Based on Oscanner 0.9.3 by Dragjon and upstream contributors.
@@ -6,5 +6,5 @@ Upstream source and authorship history: https://github.com/Dragjon/Oscanner/tree
 
 Changes include book capture, OCR and reconstruction on Android and Windows, image handling, exports, interface and branding. Original copyright and third-party notices remain in effect.
 GNU GPL version 3, without warranty. See LICENSE and licenses/THIRD_PARTY.md.
-Complete project source and build scripts: https://github.com/Froooooggggg/Oscanner-SUPER/tree/v1.0.0
-Source archive and build inputs: https://github.com/Froooooggggg/Oscanner-SUPER/releases/tag/v1.0.0
+Complete project source and build scripts: https://github.com/Froooooggggg/Oscanner-SUPER/tree/main
+Source archive and build inputs: https://github.com/Froooooggggg/Oscanner-SUPER/archive/refs/heads/main.zip

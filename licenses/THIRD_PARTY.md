@@ -51,3 +51,9 @@ KaTeX 0.19.2 (MIT), including bundled web fonts, is used offline in the OCR prev
 ## Windows service
 
 The Windows bundle includes Node.js (see Node-LICENSE.txt in bundle), llama.cpp b13721 (llama-PC-MIT.txt and runtime notices), CPython (LICENSE.txt), Playwright Core (Apache-2.0, LICENSE and NOTICE), NumPy, ONNX Runtime, OpenCV and their dependency notices under Lib/site-packages. Chrome and the JDK are user-installed. GGUF and PP-DocLayoutV3 weights are separately obtained from the sources pinned in pc/desktop/Setup.ps1.
+
+## On-device page restoration
+
+PaddlePaddle UVDoc ONNX (Apache-2.0), Copyright PaddlePaddle contributors.
+Unmodified inference.onnx renamed to uvdoc.onnx. https://huggingface.co/PaddlePaddle/UVDoc_onnx/tree/3bcf535371727d11e783101f79a504c68848aae3
+SHA-256 54cab30dc2cf347b4f3d6971c833b1c3d84f5ef17280f1f6d15796bff20e63d6. See Apache-2.0.txt.

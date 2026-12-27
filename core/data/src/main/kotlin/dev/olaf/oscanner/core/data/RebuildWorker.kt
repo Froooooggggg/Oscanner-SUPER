@@ -13,11 +13,11 @@ object BackgroundJobs {
     private fun name(doc: Long) = "rebuild-$doc"
 
     fun cancel(context: Context, doc: Long) { WorkManager.getInstance(context).cancelUniqueWork(name(doc)) }
-    fun enqueue(context: Context, doc: Long, strokes: List<IgnoreInk>, ids: Set<Long>, local: Boolean) {
+    fun enqueue(context: Context, doc: Long, strokes: List<IgnoreInk>, ids: Set<Long>, local: Boolean, repair: Boolean = false, original: Boolean = false) {
         val pin = if (local) "" else dev.olaf.oscanner.core.ocr.PcPair.load(context).pin
         val job = OneTimeWorkRequestBuilder<RebuildWorker>()
             .addTag(TAG).addTag(name(doc))
-            .setInputData(workDataOf("doc" to doc,"local" to local,"profile" to if (local) dev.olaf.oscanner.core.ocr.VisionPack(context).active else null,"pin" to pin,"masked" to strokes.isNotEmpty(),"subset" to true))
+            .setInputData(workDataOf("repair" to repair,"original" to original,"doc" to doc,"local" to local,"profile" to if (local && !repair) dev.olaf.oscanner.core.ocr.VisionPack(context).active else null,"pin" to pin,"masked" to strokes.isNotEmpty(),"subset" to true))
             .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS).build()
         require(ids.isNotEmpty())
         val dir = File(context.cacheDir,"rebuild-"+job.id).apply { mkdirs() }
@@ -50,6 +50,7 @@ class RebuildWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
 
     override suspend fun doWork(): Result {
+        val repair = inputData.getBoolean("repair",false)
         val local = inputData.getBoolean("local", false)
         val doc = inputData.getLong("doc",-1)
         val store = (applicationContext as DataContainerOwner).container.pages
@@ -59,12 +60,12 @@ class RebuildWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         return try {
             promoteIfVisible()
             albumQueue.withLock {
-                val target = store.rebuildDocument(doc,dir,inputData.getString("pin").orEmpty(), inputData.getBoolean("masked",false), inputData.getBoolean("subset",false), local, inputData.getString("profile")) { current,total ->
+                val target = store.rebuildDocument(doc,dir,inputData.getString("pin").orEmpty(), inputData.getBoolean("masked",false), inputData.getBoolean("subset",false), local, inputData.getString("profile"),repair,inputData.getBoolean("original",false)) { current,total ->
                     page = current
-                    val stage = if (current > total) "保存中" else (if (local) "本机 " + inputData.getString("profile").orEmpty() else "PC") + " 重建 $current/$total"
+                    val stage = if (current > total) "保存中" else if (repair) "本机修复 $current/$total" else (if (local) "本机 " + inputData.getString("profile").orEmpty() else "PC") + " 重建 $current/$total"
                     setProgress(workDataOf("stage" to stage))
                 }
-                withContextToast("重建完成，可在原文件夹查看新文档")
+                withContextToast(if (repair) "修复完成，原图集已保留" else "重建完成，可在原文件夹查看新文档")
                 Result.success(workDataOf("target" to target))
             }
         } catch (e: CancellationException) {
@@ -75,7 +76,7 @@ class RebuildWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             retry = (e is java.io.IOException && runAttemptCount < 3) ||
                 (local && e is kotlinx.coroutines.channels.ClosedReceiveChannelException && runAttemptCount < 1)
             if (retry) Result.retry() else {
-                withContextToast(if (local) "本机重建失败，请检查离线模型和存储空间（进度 $page）" else "重建失败，请检查电脑连接及存储空间（进度 $page）")
+                withContextToast(if (repair) "本机修复失败，原图集已保留（进度 $page）" else if (local) "本机重建失败，请检查离线模型和存储空间（进度 $page）" else "重建失败，请检查电脑连接及存储空间（进度 $page）")
                 Result.failure()
             }
         } finally {

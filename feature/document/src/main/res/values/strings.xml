@@ -297,4 +297,8 @@
     <string name="q8_missing">Phone mode requires a VL pack and compatible device.</string>
     <string name="idle_time">Unload after %1$d idle minutes · Tap to change</string>
     <string name="vl_profile">Vision / text · %1$s · Tap to switch</string>
+    <string name="album_repair">AI repair · Flatten locally and save a copy</string>
+    <string name="rebuild_original">Repair originals locally before OCR. Split spreads after repair. Masked pages keep their masks.</string>
+    <string name="before_repair">Before</string>
+    <string name="after_repair">After</string>
 </resources>

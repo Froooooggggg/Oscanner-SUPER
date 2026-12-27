@@ -292,4 +292,8 @@
     <string name="q8_missing">本机需要安装 离线模型及兼容的处理器。</string>
     <string name="idle_time">模型闲置 %1$d 分钟后释放 · 点击切换</string>
     <string name="vl_profile">视觉 / 正文 · %1$s · 点击切换</string>
+    <string name="album_repair">AI 修复 · 本机展平并另存图片</string>
+    <string name="rebuild_original">先在本机修复原图，再识别。书籍整张展平后分页，已涂抹页沿用遮挡图。</string>
+    <string name="before_repair">处理前</string>
+    <string name="after_repair">处理后</string>
 </resources>
