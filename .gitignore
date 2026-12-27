@@ -1,0 +1,53 @@
+.gradle/
+build/
+/local.properties
+/.idea/
+*.iml
+.DS_Store
+/captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+/.impeccable/review/
+/.impeccable/live/
+.kotlin/
+/.impeccable/
+__pycache__/
+
+# Local scans, OCR output, exports and device diagnostics
+/private/
+/samples-local/
+/ocr-output/
+/exports/
+*.log
+*.hprof
+
+# Local configuration and signing material
+.env
+.env.*
+!.env.example
+keystore.properties
+signing.properties
+secrets.properties
+*.p12
+*.pem
+*.key
+
+# Optional local OCR packs
+*.gguf
+PaddleOCR-VL-*-offline.zip
+/.codex-attachments/
+
+# Local distributions, runtime credentials and machine-specific environments
+*.apk
+*.aab
+*.apks
+*.pfx
+*.onnx.data
+*.safetensors
+.venv/
+node_modules/
+**/pairing
+**/service.p12
+/手机安装包/

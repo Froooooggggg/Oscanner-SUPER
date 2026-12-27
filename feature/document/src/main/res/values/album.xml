@@ -1,0 +1,17 @@
+<resources>
+    <string name="album_tools">Process</string>
+    <string name="album_back">Back</string>
+    <string name="album_folder">Cropped images</string>
+    <string name="album_crop">Crop questions into a new album</string>
+    <string name="album_none">Clear</string>
+    <string name="album_all">All</string>
+    <string name="album_count">%1$d / %2$d pages in original order. Word reads unread pages.</string>
+    <string name="album_long">Stack</string>
+    <string name="album_prev">Previous</string>
+    <string name="album_next">Next</string>
+    <string name="album_save">Save to cropped images (%1$d)</string>
+    <string name="album_hint">A + marks a linked continuation. Tap it again to exclude it. Tap a blue box to select. Drag its green corners to resize or its center to move. Tap again to remove. Drag on empty space to add.</string>
+    <string name="album_missing">No consecutive questions found. Drag to draw boxes.</string>
+    <string name="album_detect">Detect</string>
+    <string name="album_reset">Clear page</string>
+</resources>

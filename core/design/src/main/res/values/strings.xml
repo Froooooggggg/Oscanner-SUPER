@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_clear_search">Clear search</string>
+    <string name="design_state_enhancing">Enhancing</string>
+    <string name="design_state_reading_text">Reading text</string>
+    <string name="design_state_failed">Couldn\'t finish</string>
+    <plurals name="design_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <string name="design_apply_all">All pages</string>
+    <string name="design_apply_none">Only this page</string>
+    <string name="design_page_number">Page %1$d</string>
+    <string name="design_cancel">Cancel</string>
+    <plurals name="design_apply_to">
+        <item quantity="one">Apply to %d more page</item>
+        <item quantity="other">Apply to %d more pages</item>
+    </plurals>
+    <string-array name="design_olaf_quotes">
+        <item>Some people are worth melting for.</item>
+        <item>Hi, I\'m Olaf, and I like warm hugs!</item>
+        <item>Love is putting someone else\'s needs before yours.</item>
+        <item>Watch out for my butt!</item>
+        <item>Oh look, I\'ve been impaled.</item>
+    </string-array>
+</resources>

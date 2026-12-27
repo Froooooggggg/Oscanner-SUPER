@@ -1,0 +1,33 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>OscannerSUPER · 电脑识别</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:840px;padding:7vh 24px;background:#f4f6f5;color:#172e32;font:16px/1.65 system-ui}header,section{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{font-size:21px;font-weight:650}small{font-size:14px;color:#567174}article{background:#153c40;color:white;padding:32px;border-radius:22px;margin:32px 0 20px}article small{color:#afe7ce}h1{font-size:34px;margin:8px 0 24px}section{background:white;border-radius:18px;padding:24px;margin:14px 0}button,select{border:1px solid #d4dfdd;background:white;padding:12px;border-radius:12px;font:inherit;max-width:100%;cursor:pointer}button{background:#b7f1d2;border:none;color:#123b35;font-weight:600}strong{font-size:22px}footer{font-size:14px;color:#567174;padding:10px}#light{color:#257357}
+</style><header>OscannerSUPER <small>电脑识别服务</small><small id=light>连接中</small></header>
+<article><small id=addr></small><h1 id=phase>正在检查 PaddleOCR</h1><div id=stats></div><small id=layout></small></article>
+<section><div><b>识别模型</b><br><small>百度飞桨 · 本机推理</small></div><strong id=model></strong></section>
+<section><div><b>连接手机</b><br><small>AI 重建 → 配对或校对 → 模型 → 局域网 PC</small></div><button id=copy>复制配对码</button></section>
+<section><div><b>练习卷清理 · 实验</b><br><small>淡化图中浅痕，过滤部分重复编号的解题过程。可能误删解析。<br>仅影响后续重建，重启服务后关闭。请在整批开始前设置。</small></div><label><input type="checkbox" id="clean" disabled> 启用</label></section>
+<footer>仅向信任的手机提供配对码。服务不保存图片和正文。关闭此页面后，服务仍在后台运行。</footer>
+<script>
+const $=id=>document.getElementById(id),post=url=>fetch(url,{method:'POST',headers:{'X-Oscanner':'1'}})
+async function refresh(){
+try{const s=await (await fetch('/status')).json()
+$('addr').textContent=s.host+' · HTTPS · 17862'
+$('light').textContent=s.online?'● 服务就绪':'请检查 PaddleOCR'
+$('phase').textContent=s.busy?'正在识别手机页面':s.result
+$('stats').textContent='本次已完成 '+s.done+' 页　/　上次耗时 '+s.seconds+' 秒'
+$('model').textContent=s.model
+$('clean').checked=s.clean
+$('clean').disabled=s.busy
+const l=s.layout
+$('layout').textContent=l?.fallback?'已保留扫描页':l?'定位 '+(l.locateMs/1000).toFixed(1)+' 秒 · 正文 '+(l.ocrMs/1000).toFixed(1)+' 秒 · 转向 '+l.turn+'° · '+l.boxes+' 个文字框 · 正文题号 '+(l.expected.join('、')||'无')+' · 匹配题号 '+(l.found.join('、')||'无'):''
+}catch{$('light').textContent='服务已断开'}}
+
+$('copy').onclick=async()=>{await navigator.clipboard.writeText((await (await post('/pair')).json()).pairing);$('copy').textContent='已复制，请勿公开';setTimeout(()=>$('copy').textContent='复制配对码',3000)}
+$('clean').onchange=async()=>{
+  $('clean').disabled=true
+  try{if(!(await post($('clean').checked?'/clean/on':'/clean/off')).ok) throw Error()}
+  catch{$('clean').checked=!$('clean').checked;alert('未能更改清理设置，请在服务空闲时重试')}
+  await refresh()
+}
+refresh();setInterval(refresh,2000)
+</script></html>

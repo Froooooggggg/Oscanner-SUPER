@@ -1,0 +1,5 @@
+<resources>
+    <string name="vision_title">Offline OCR</string>
+    <string name="vision_processing">Processing one page on this device</string>
+    <string name="vision_stop">Stop</string>
+</resources>

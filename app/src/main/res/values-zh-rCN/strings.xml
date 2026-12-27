@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OscannerSUPER</string>
+    <string name="app_share_target">使用 OscannerSUPER 扫描</string>
+    <string name="app_import_title">导入 %1$s</string>
+    <string name="app_import_failed">无法读取文件。请先解锁加密 PDF，或将旧版 Office 文件转换为新格式。</string>
+    <string name="app_open_pdf">用 OscannerSUPER 打开</string>
+    <string name="app_moved_to_trash">已移至回收站</string>
+    <string name="app_undo">撤销</string>
+    <string name="app_scan">扫描</string>
+    <string name="app_widget_label">使用 OscannerSUPER 扫描</string>
+    <string name="app_widget_description">一键打开相机</string>
+    <string name="app_lock_prompt_title">解锁 OscannerSUPER</string>
+    <string name="app_lock_locked">OscannerSUPER 已锁定</string>
+    <string name="app_lock_unlock">解锁</string>
+    <string name="welcome_start">开始扫描</string>
+    <string name="welcome_hello_title">你好，我是 OscannerSUPER</string>
+    <string name="welcome_promise">免费、注重隐私、无广告</string>
+    <string name="welcome_tile_receipt">整理票据</string>
+    <string name="welcome_tile_receipt_detail">自动识别纸张边缘，校正透视并增强清晰度。</string>
+    <string name="welcome_tile_pen">擦除手写</string>
+    <string name="welcome_tile_pen_detail">尝试去除笔迹，保留印刷题目，方便重新练习。</string>
+    <string name="welcome_tile_book">展平书页</string>
+    <string name="welcome_tile_book_detail">扫描跨页书籍，拆分左右页，保留原图供重新裁剪。</string>
+    <string name="welcome_tile_translate">识别与翻译</string>
+    <string name="welcome_tile_translate_detail">识别文字后可以搜索、复制，也可以在手机上翻译。</string>
+    <string name="welcome_tile_photo">修复老照片</string>
+    <string name="welcome_tile_photo_detail">还原褪色的照片，修补灰尘、划痕和破角。</string>
+    <string name="welcome_tile_private">AI 重建与导出</string>
+    <string name="welcome_tile_private_detail">选择本机模型或配对电脑重建试卷，保留配图、表格和分栏。可框选题目，导出图片、PDF 或 Word。</string>
+    <string name="welcome_photo_label">原照片</string>
+    <string name="welcome_result_label">OscannerSUPER</string>
+    <string name="welcome_drag_hint">拖动对比</string>
+</resources>

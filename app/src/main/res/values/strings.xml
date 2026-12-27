@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OscannerSUPER</string>
+    <string name="app_share_target">Scan with OscannerSUPER</string>
+    <string name="app_import_title">Import %1$s</string>
+    <string name="app_import_failed">Couldn\'t read those files. A PDF locked with a password can\'t be opened, nor an old .doc, .xls or .ppt file.</string>
+    <string name="app_open_pdf">Open in OscannerSUPER</string>
+    <string name="app_moved_to_trash">Moved to Trash</string>
+    <string name="app_undo">Undo</string>
+    <string name="app_scan">Scan</string>
+    <string name="app_widget_label">Scan with OscannerSUPER</string>
+    <string name="app_widget_description">One tap to the camera</string>
+    <string name="app_lock_prompt_title">Unlock OscannerSUPER</string>
+    <string name="app_lock_locked">OscannerSUPER is locked</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="welcome_start">Start scanning</string>
+
+    <string name="welcome_hello_title">Hi, I\'m OscannerSUPER</string>
+
+    <string name="welcome_promise">Free, private, no ads. Ever.</string>
+    <string name="welcome_tile_receipt">Clean up a receipt</string>
+    <string name="welcome_tile_receipt_detail">Finds the page\'s edges, squares it up and makes it look scanned, not photographed.</string>
+    <string name="welcome_tile_pen">Lift the pen off</string>
+    <string name="welcome_tile_pen_detail">Takes out handwriting and keeps the print, so a filled-in test can be done again.</string>
+    <string name="welcome_tile_book">Flatten a book page</string>
+    <string name="welcome_tile_book_detail">Split book spreads and keep the original for recropping.</string>
+    <string name="welcome_tile_translate">Read it, then translate it</string>
+    <string name="welcome_tile_translate_detail">Every word is read for search and copy, and translated into any of 58 languages on the phone.</string>
+    <string name="welcome_tile_photo">Mend an old photo</string>
+    <string name="welcome_tile_photo_detail">Brings back faded colour, fills in dust and scratches, and patches torn corners.</string>
+    <string name="welcome_tile_private">AI rebuild and export</string>
+    <string name="welcome_tile_private_detail">Rebuild on your phone or paired PC with figures, tables and columns. Crop questions and export images, PDF or Word.</string>
+    <string name="welcome_photo_label">Photo</string>
+    <string name="welcome_result_label">OscannerSUPER</string>
+    <string name="welcome_drag_hint">Drag to compare</string>
+</resources>

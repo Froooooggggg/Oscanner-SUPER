@@ -1,0 +1,17 @@
+<resources>
+    <string name="album_tools">图集处理</string>
+    <string name="album_back">返回</string>
+    <string name="album_folder">裁剪图片图集</string>
+    <string name="album_crop">框选题目 · 新建裁剪图集</string>
+    <string name="album_none">全不选</string>
+    <string name="album_all">全选</string>
+    <string name="album_count">已选 %1$d / %2$d 页，按原顺序导出。Word 会识别未读页。</string>
+    <string name="album_long">长图</string>
+    <string name="album_prev">上一页</string>
+    <string name="album_next">下一页</string>
+    <string name="album_save">保存到裁剪图片图集（%1$d）</string>
+    <string name="album_hint">带 + 的框是跨栏续段，选中后再点续段可单独取消。点蓝框选中，拖绿框左上或右下角调大小，拖中间移动。再点取消，空白处拖动补框。</string>
+    <string name="album_missing">没有找到连续题号，可手动画框。</string>
+    <string name="album_detect">自动选题</string>
+    <string name="album_reset">清空本页</string>
+</resources>

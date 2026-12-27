@@ -1,0 +1,5 @@
+<resources>
+    <string name="vision_title">离线识别</string>
+    <string name="vision_processing">正在本机处理当前页</string>
+    <string name="vision_stop">停止识别</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_clear_search">清空搜索</string>
+    <string name="design_state_enhancing">正在增强</string>
+    <string name="design_state_reading_text">正在识别文字</string>
+    <string name="design_state_failed">未能完成</string>
+    <plurals name="design_pages">
+        <item quantity="other">%d 页</item>
+    </plurals>
+    <string name="design_apply_all">全部页面</string>
+    <string name="design_apply_none">仅本页</string>
+    <string name="design_page_number">第 %1$d 页</string>
+    <string name="design_cancel">取消</string>
+    <plurals name="design_apply_to">
+        <item quantity="other">同时应用到另外 %d 页</item>
+    </plurals>
+    <string-array name="design_olaf_quotes">
+        <item>有些人值得为他们融化。</item>
+        <item>你好，我是雪宝，喜欢温暖的拥抱！</item>
+        <item>爱就是先为对方着想。</item>
+        <item>当心我的屁股！</item>
+        <item>哎呀，我被穿透了。</item>
+    </string-array>
+</resources>

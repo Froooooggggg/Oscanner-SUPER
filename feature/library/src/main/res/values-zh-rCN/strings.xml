@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_search_hint">搜索标题和正文</string>
+    <string name="library_all">全部</string>
+    <string name="library_new_folder">新建文件夹</string>
+    <string name="library_new_folder_description">按用途整理文档，例如票据或学习资料</string>
+    <string name="library_folder_name_hint">文件夹名称</string>
+    <string name="library_create">创建</string>
+    <string name="library_cancel">取消</string>
+    <string name="library_folder_options">文件夹选项</string>
+    <string name="library_open_folder">打开文件夹</string>
+    <string name="library_rename">重命名</string>
+    <string name="library_rename_folder">重命名文件夹</string>
+    <string name="library_delete_folder">删除文件夹</string>
+    <string name="library_delete_folder_description">可以保留文档，也可一起移至回收站</string>
+    <string name="library_delete_folder_confirm">删除“%1$s”吗？</string>
+    <string name="library_delete_folder_empty">文件夹为空。</string>
+    <plurals name="library_delete_folder_keep">
+        <item quantity="other">%d 份文档将保留在“全部”中。</item>
+    </plurals>
+    <plurals name="library_delete_folder_trash">
+        <item quantity="other">%d 份文档将移至回收站，保留 30 天。</item>
+    </plurals>
+    <string name="library_delete_folder_with_documents">同时将文档移至回收站</string>
+    <string name="library_settings">设置</string>
+    <string name="library_settings_description">主题、颜色和应用信息</string>
+    <string name="library_source">开源代码</string>
+    <string name="library_source_description">遵循 GPL 许可，在 GitHub 查看代码</string>
+    <string name="library_sort_by">排序方式</string>
+    <string name="library_sort_newest">最新优先</string>
+    <string name="library_sort_oldest">最早优先</string>
+    <string name="library_sort_name">名称</string>
+    <string name="library_import">导入</string>
+    <string name="library_scan">扫描</string>
+    <string name="library_more">更多</string>
+    <string name="library_empty">扫描第一页，文档将保存在本机。</string>
+    <string name="library_no_results">未找到“%1$s”。</string>
+    <string name="library_folder_empty">文件夹为空。</string>
+    <string name="library_tag_empty">此文件夹中没有带该标签的文档。</string>
+    <string name="library_back">返回</string>
+    <string name="library_select">选择</string>
+    <string name="library_select_description">批量分享、合并、移动或删除文档</string>
+    <string name="library_stop_selecting">退出选择</string>
+    <plurals name="library_selected">
+        <item quantity="other">已选 %d 项</item>
+    </plurals>
+    <string name="library_move">移动</string>
+    <string name="library_move_to">移至文件夹</string>
+    <string name="library_no_folder">无文件夹</string>
+    <string name="library_merge">合并</string>
+    <string name="library_share">分享</string>
+    <string name="library_preparing_pdf">正在生成 PDF…</string>
+    <string name="library_no_share_app">没有可接收此文件的应用。</string>
+    <string name="library_delete">删除</string>
+    <string name="library_moved_to_trash">已移至回收站</string>
+    <string name="library_merged">已合并为一份文档，原文档在回收站中。</string>
+    <string name="library_undo">撤销</string>
+    <string name="library_trash">回收站</string>
+    <string name="library_trash_description">已删除的文档保留 30 天</string>
+    <string name="library_trash_explain">文档将在 30 天后永久删除。</string>
+    <string name="library_trash_empty">回收站为空。</string>
+    <string name="library_empty_trash">清空回收站</string>
+    <string name="library_empty_trash_confirm">清空回收站中的所有内容吗？</string>
+    <string name="library_restore">恢复</string>
+    <string name="library_restore_description">放回文档库</string>
+    <string name="library_delete_forever">永久删除</string>
+    <string name="library_delete_forever_description">从本机删除页面</string>
+    <string name="library_delete_forever_confirm">永久删除这份文档吗？</string>
+    <string name="library_cant_undo">此操作无法撤销。</string>
+    <string name="library_import_photos">照片</string>
+    <string name="library_import_photos_description">从相册选择图片</string>
+    <string name="library_import_files">文件</string>
+    <string name="library_import_files_description">从下载目录、云盘等位置导入 PDF、Office 文件或图片</string>
+</resources>
