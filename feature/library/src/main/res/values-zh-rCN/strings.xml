@@ -24,8 +24,11 @@
     <string name="library_delete_folder_with_documents">同时将文档移至回收站</string>
     <string name="library_settings">设置</string>
     <string name="library_settings_description">主题、颜色和应用信息</string>
-    <string name="library_source">开源代码</string>
-    <string name="library_source_description">遵循 GPL 许可，在 GitHub 查看代码</string>
+    <string name="library_source">OscannerSUPER 开源代码</string>
+    <string name="library_source_description">改造升级版 · 在 GitHub 查看源代码</string>
+    <string name="library_upstream">Oscanner 原始项目</string>
+    <string name="library_upstream_description">上游仓库 · 感谢原作者的开源贡献</string>
+    <string name="library_gpl">本软件遵循 GNU GPL-3.0 开源许可证</string>
     <string name="library_sort_by">排序方式</string>
     <string name="library_sort_newest">最新优先</string>
     <string name="library_sort_oldest">最早优先</string>

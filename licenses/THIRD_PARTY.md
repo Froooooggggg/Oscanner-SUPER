@@ -47,3 +47,7 @@ modules, which would also shrink the APK considerably.
 
 
 KaTeX 0.19.2 (MIT), including bundled web fonts, is used offline in the OCR preview. See feature/text/src/main/assets/math/LICENSE.txt and https://github.com/KaTeX/KaTeX.
+
+## Windows service
+
+The Windows bundle includes Node.js (see Node-LICENSE.txt in bundle), llama.cpp b13721 (llama-PC-MIT.txt and runtime notices), CPython (LICENSE.txt), Playwright Core (Apache-2.0, LICENSE and NOTICE), NumPy, ONNX Runtime, OpenCV and their dependency notices under Lib/site-packages. Chrome and the JDK are user-installed. GGUF and PP-DocLayoutV3 weights are separately obtained from the sources pinned in pc/desktop/Setup.ps1.

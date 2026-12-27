@@ -35,3 +35,11 @@
 - 上游项目　Dragjon/Oscanner 及其贡献者
 
 本项目沿用 [GNU GPL 第 3 版](LICENSE)。保留上游作者署名和许可声明。第三方库、字体及模型请参阅 [第三方声明](licenses/THIRD_PARTY.md) 和各自的许可证。
+
+## 1.0.0 发布与对应源码
+
+见 [Release](https://github.com/Froooooggggg/Oscanner-SUPER/releases/tag/v1.0.0)、[修改及版权声明](NOTICE.md) 和 [上游 0.9.3](https://github.com/Dragjon/Oscanner/tree/1f21a7144d7a749020c7d5446f526c1b8e24dc1c)。本版保留上游项目的许可证及声明，按 GPL v3 分发，不提供担保。
+
+安卓正式版使用上述原生构建脚本，执行 gradlew.bat :app:assembleRelease -x lintVitalRelease 后用 Android SDK apksigner 和自己的密钥签名。源码包附带脚本所需的 llama.cpp 源码压缩包，解压源码包到项目根目录后可直接使用对应缓存。安装自签名版本时请先备份已有数据。
+
+Windows 服务端使用 pc/desktop/package.ps1 -PublicBundle -Destination 新目录。除 pc 文档中的依赖外，脚本从 private/python/cpython-3.12-windows-x86_64-none 复制独立 CPython 3.12，从 private/layout-env 复制 requirements.txt 所列库，从 private/rebuild 复制 playwright-core 及版面配置。另需 .NET Framework 4、Node.js 24 和 Windows 版 Python。使用发布包请先解压，在已安装 Chrome、JDK 17 和 Vulkan 驱动的电脑上运行 Setup.cmd。完整模型不会被提交到 Git。

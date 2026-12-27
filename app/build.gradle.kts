@@ -75,3 +75,11 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
 }
+
+// Keep redistribution notices alongside the binaries, including offline installations.
+val noticeAssets = tasks.register<Sync>("prepareNoticeAssets") {
+    from(rootProject.file("LICENSE"), rootProject.file("NOTICE.md"))
+    from(rootProject.file("licenses")) { into("licenses") }
+    into(layout.buildDirectory.dir("generated/noticeAssets"))
+}
+android.sourceSets["main"].assets.srcDir(noticeAssets)

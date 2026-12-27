@@ -781,6 +781,22 @@ private fun MoreSheet(
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_URL))) }
             },
         )
+        SheetAction(
+            icon = Icons.Rounded.Share,
+            title = stringResource(R.string.library_upstream),
+            description = stringResource(R.string.library_upstream_description),
+            onClick = {
+                val url = Uri.parse("https://github.com/Dragjon/Oscanner")
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
+            },
+        )
+        Text(
+            stringResource(R.string.library_gpl),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             stringResource(R.string.library_sort_by),
