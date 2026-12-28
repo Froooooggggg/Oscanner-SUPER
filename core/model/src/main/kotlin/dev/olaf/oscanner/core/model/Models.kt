@@ -61,6 +61,8 @@ data class Page(
     val text: String? = null,
     /** Marked as answered wrong: a test paper's question to practise again. */
     val wrong: Boolean = false,
+    val revision: Long = 0,
+    val rebuilt: Boolean = false,
 )
 
 /** A recognized word and its box, normalized to the page as shown (after crop and rotation). */

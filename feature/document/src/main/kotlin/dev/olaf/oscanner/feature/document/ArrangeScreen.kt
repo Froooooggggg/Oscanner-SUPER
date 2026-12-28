@@ -367,7 +367,7 @@ fun ArrangeRoute(viewModel: ArrangeViewModel, onBack: () -> Unit, onOpenDocument
                 DockAction(Icons.Rounded.CallMerge, stringResource(R.string.document_join), {
                     viewModel.join(visible.filter { it.id in picked }.map { it.id })
                     chosen.clear()
-                }, enabled = picked.size >= 2 && !joining)
+                }, enabled = picked.size >= 2 && !joining && visible.none { it.id in picked && it.edits.redactions.isNotEmpty() })
                 DockAction(Icons.Rounded.DeleteOutline, stringResource(R.string.document_delete_pages), {
                     val ids = picked
                     chosen.clear()

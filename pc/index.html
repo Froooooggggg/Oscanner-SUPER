@@ -6,6 +6,7 @@
 <section><div><b>识别模型</b><br><small>百度飞桨 · 本机推理</small></div><strong id=model></strong></section>
 <section><div><b>连接手机</b><br><small>AI 重建 → 配对或校对 → 模型 → 局域网 PC</small></div><button id=copy>复制配对码</button></section>
 <section><div><b>练习卷清理 · 实验</b><br><small>淡化图中浅痕，过滤部分重复编号的解题过程。可能误删解析。<br>仅影响后续重建，重启服务后关闭。请在整批开始前设置。</small></div><label><input type="checkbox" id="clean" disabled> 启用</label></section>
+<section><div><b>管理配对</b><br><small id=revoked>撤销后所有手机都需要重新配对</small></div><button id=revoke disabled>撤销全部配对</button></section>
 <footer>仅向信任的手机提供配对码。服务不保存图片和正文。关闭此页面后，服务仍在后台运行。</footer>
 <script>
 const $=id=>document.getElementById(id),post=url=>fetch(url,{method:'POST',headers:{'X-Oscanner':'1'}})
@@ -18,10 +19,18 @@ $('stats').textContent='本次已完成 '+s.done+' 页　/　上次耗时 '+s.se
 $('model').textContent=s.model
 $('clean').checked=s.clean
 $('clean').disabled=s.busy
+$('revoke').disabled=s.busy
 const l=s.layout
 $('layout').textContent=l?.fallback?'已保留扫描页':l?'定位 '+(l.locateMs/1000).toFixed(1)+' 秒 · 正文 '+(l.ocrMs/1000).toFixed(1)+' 秒 · 转向 '+l.turn+'° · '+l.boxes+' 个文字框 · 正文题号 '+(l.expected.join('、')||'无')+' · 匹配题号 '+(l.found.join('、')||'无'):''
 }catch{$('light').textContent='服务已断开'}}
 
+$('revoke').onclick=async()=>{
+  if(!confirm('确认撤销全部配对？所有手机将断开，未完成的批次可能中断。')) return
+  $('revoke').disabled=true
+  const result=await post('/pair/reset').catch(()=>null)
+  $('revoked').textContent=result?.ok?'旧码已失效，请复制新码重新配对':result?.status===409?'正在识别，请稍后重试':'撤销失败，请检查服务及存储空间'
+  await refresh()
+}
 $('copy').onclick=async()=>{await navigator.clipboard.writeText((await (await post('/pair')).json()).pairing);$('copy').textContent='已复制，请勿公开';setTimeout(()=>$('copy').textContent='复制配对码',3000)}
 $('clean').onchange=async()=>{
   $('clean').disabled=true

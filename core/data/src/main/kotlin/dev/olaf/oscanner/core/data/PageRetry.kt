@@ -32,24 +32,34 @@ private fun halves(page: Bitmap): List<android.graphics.Rect> {
     else listOf(android.graphics.Rect(0,0,w,y), android.graphics.Rect(0,y,w,h))
 }
 
-internal fun VisionReader.readRebuild(context: Context, page: Bitmap, job: Job): String {
+/** null means the caller should read the two regions in order. */
+internal inline fun wholePageFirst(direct: Boolean, shortest: Int, read: () -> String?): String? {
+    if (direct && shortest >= 8) return null
+    val result = read()
+    require(result != null || shortest >= 8)
+    return result
+}
+
+internal fun VisionReader.readRebuild(context: Context, page: Bitmap, job: Job, detail: (String) -> Unit, directRegions: Boolean): String {
     fun attempt(image: Bitmap): String? {
         job.ensureActive()
         return try { read(image).text } catch (e: IllegalStateException) {
-            if (e.message != "Incomplete page: output limit reached") throw e
+            if (e.message != "Incomplete page: output limit reached" &&
+                e.message != "Incomplete page: repeated output") throw e
             null
         }
     }
-    attempt(page)?.let { return it }
-    require(minOf(page.width,page.height)>=8)
-    Log.w("ScannerRebuild","Output limit reached, retrying sequential regions")
+    wholePageFirst(directRegions, minOf(page.width, page.height)) { attempt(page) }?.let { return it }
+    detail(if (directRegions) "direct_regions skip_full_page" else "retry_regions")
     val parts = mutableListOf<String>()
-    for (r in halves(page)) {
+    for ((index, r) in halves(page).withIndex()) {
+        detail("region=${index + 1}/2 axis=" + if (r.width() == page.width) "horizontal" else "vertical")
         job.ensureActive()
         val crop = Bitmap.createBitmap(page,r.left,r.top,r.width(),r.height())
         try {
             val text = attempt(crop) ?: PaddleReader(context,bilingual=true).use { reader ->
-                Log.w("ScannerRebuild","Region hit output limit, using PP-OCR")
+                detail("fallback_pp_ocr")
+                Log.w("ScannerRebuild","Region incomplete, using PP-OCR")
                 reader.read(crop) { job.ensureActive() }.text.also { check(it.isNotBlank()) }
             }
             parts.add(text)

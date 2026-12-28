@@ -8,8 +8,8 @@ android {
     namespace = "dev.olaf.oscanner"
     defaultConfig {
         applicationId = "dev.olaf.oscanner"
-        versionCode = 40
-        versionName = "1.1.0"
+        versionCode = 49
+        versionName = "1.2"
     }
     applicationVariants.all {
         // Static shortcuts need the real package name, which differs for debug builds.
@@ -48,6 +48,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // DSP ELF binaries must not be stripped by the Android ARM toolchain.
+            keepDebugSymbols += "**/libggml-htp-v*.so"
         }
     }
 }
@@ -78,12 +80,15 @@ dependencies {
 
 // Keep redistribution notices alongside the binaries, including offline installations.
 val noticeAssets = tasks.register<Sync>("prepareNoticeAssets") {
-    from(rootProject.file("LICENSE"), rootProject.file("NOTICE.md"))
+    from(rootProject.file("LICENSE"), rootProject.file("NOTICE.md"), rootProject.file("PRIVACY.md"))
     from(rootProject.file("licenses")) { into("licenses") }
     into(layout.buildDirectory.dir("generated/noticeAssets"))
 }
 android.sourceSets["main"].assets.srcDir(noticeAssets)
 
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+tasks.matching {
+    (it.name.startsWith("merge") && it.name.endsWith("Assets")) ||
+        it.name.contains("Lint", ignoreCase = true) && (it.name.startsWith("generate") || it.name.contains("Analyze"))
+}.configureEach {
     dependsOn(noticeAssets)
 }

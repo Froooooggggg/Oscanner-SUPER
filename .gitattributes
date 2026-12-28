@@ -7,3 +7,4 @@
 *.onnx binary
 *.dat binary
 *.traineddata binary
+AGENTS.md export-ignore

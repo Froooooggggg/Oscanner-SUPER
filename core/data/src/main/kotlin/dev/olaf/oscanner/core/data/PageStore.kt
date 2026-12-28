@@ -230,7 +230,7 @@ class PageStore(
         // or they'd sit half-made.
         withContext(NonCancellable) {
             // Text that came with a page needn't be read: it's kept now, and reading skips the page.
-            known.forEach { (page, words) -> text.keep(page, words) }
+            known.forEach { (page, words) -> text.applyPreview(OcrPreview(page, words)) }
             renderDocument(documentId)
             text.scheduleIfWanted(documentId, delay = Duration.ofSeconds(30))
             if (fixes.removeHandwriting) removeHandwritingLater(documentId, added)
@@ -343,6 +343,7 @@ class PageStore(
             copies.forEach { db.pages().insert(it) }
             documentIds.forEach { db.documents().setDeletedAt(it, now) }
         }
+        if (copies.any { it.renderPath == null }) renderDocument(target)
         return target
     }
 
@@ -353,6 +354,7 @@ class PageStore(
             val to = File(docsDir, "$target/${UUID.randomUUID()}")
             from.copyRecursively(to, overwrite = true)
             File(to, "vision-preview.json").delete()
+            check(db.pages().get(page.id)?.revision == page.revision) { "Source page changed" }
             fun moved(path: String?) = path?.let { File(to, File(it).name).path }
             page.copy(
                 id = 0,
@@ -382,6 +384,7 @@ class PageStore(
         )
         val copies = copyPages(chosen, target)
         db.withTransaction { copies.forEach { db.pages().insert(it) } }
+        if (copies.any { it.renderPath == null }) renderDocument(target)
         return target
     }
 
@@ -408,7 +411,7 @@ class PageStore(
         val copies = copyPages(parts.map { pages[it.page] }, target).mapIndexed { i, copy ->
             val (_, _, top, bottom) = parts[i]
             // The whole page's render and thumbnail are left behind: each part is rendered afresh.
-            copy.copy(editsJson = EditsJson.write(cutOut(EditsJson.read(copy.editsJson), top, bottom, parts[i].left, parts[i].right)), ocrText = null, renderPath = null, thumbPath = null)
+            copy.copy(rebuilt = false, editsJson = EditsJson.write(cutOut(EditsJson.read(copy.editsJson), top, bottom, parts[i].left, parts[i].right)), ocrText = null, renderPath = null, thumbPath = null)
         }
         db.withTransaction { copies.forEach { db.pages().insert(it) } }
         // What was read off the whole page doesn't fit the part: each is read again.
@@ -452,10 +455,14 @@ class PageStore(
      */
     suspend fun joinPages(documentId: Long, pageIds: List<Long>): Long? {
         val parts = db.pages().forDocument(documentId).filter { it.id in pageIds }
-        if (parts.size < 2) return null
+        if (parts.size < 2 || parts.any { EditsJson.read(it.editsJson).redactions.isNotEmpty() }) return null
         val file = File(context.cacheDir, "join-${UUID.randomUUID()}.jpg")
         val joined = withContext(Dispatchers.Default) { PageRenderer.joinPhotos(parts.map { it.originalPath }, file) }
         if (!joined) {
+            file.delete()
+            return null
+        }
+        if (parts.any { db.pages().get(it.id)?.revision != it.revision }) {
             file.delete()
             return null
         }
@@ -518,14 +525,16 @@ class PageStore(
         }
     }
 
-    suspend fun setEdits(pageId: Long, requested: PageEdits) {
-        val entity = db.pages().get(pageId)
-        val before = entity?.let { EditsJson.read(it.editsJson) }
-        val edits = entity?.let { withCurve(it.originalPath, requested, before) } ?: requested
-        db.pages().setEdits(pageId, EditsJson.write(edits))
+    suspend fun setEdits(pageId: Long, requested: PageEdits, redactRevision: Long? = null): Boolean {
+        val entity = db.pages().get(pageId) ?: return false
+        val before = EditsJson.read(entity.editsJson)
+        // Only the redaction editor may remove existing protection, and only on its own revision.
+        if (redactRevision != null && entity.revision != redactRevision) return false
+        if (redactRevision == null && requested.redactions != before.redactions) return false
+        val edits = withCurve(entity.originalPath, requested, before)
         // Word boxes follow the crop and rotation, and clean-up removes text; the look, sliders
         // and drawn marks don't change what's read.
-        val reread = before != null && (
+        val reread = (
             before.quad != edits.quad || before.rotation != edits.rotation ||
                 before.erase != edits.erase || before.keep != edits.keep ||
                 (edits.removePenInk && (before.printed != edits.printed || before.printByLook != edits.printByLook)) ||
@@ -535,13 +544,16 @@ class PageStore(
                 before.redactions != edits.redactions ||
                 before.spineEdge != edits.spineEdge || before.flatten != edits.flatten || before.curve != edits.curve || before.descreen != edits.descreen
             )
-        if (reread) {
-            text.forget(pageId)
-            db.pages().get(pageId)?.let { text.scheduleIfWanted(it.documentId) }
-        }
-        val page = db.pages().get(pageId) ?: return
+        val updated = db.pages().setEdits(pageId, EditsJson.write(edits), entity.revision, reread)
+        if (updated != 1) return false
+        val page = db.pages().get(pageId) ?: return false
+        renderPage(page)
         db.documents().touch(page.documentId, System.currentTimeMillis())
-        renderPage(page.copy(editsJson = EditsJson.write(edits)))
+        if (reread) {
+            text.discardStale(entity)
+            text.scheduleIfWanted(page.documentId)
+        }
+        return true
     }
 
     private suspend fun bookTurn(file: File, quad: Quad, across: Boolean): Int {
@@ -567,13 +579,12 @@ class PageStore(
                 check(db.pages().get(pageId)?.editsJson == page.editsJson)
                 db.pages().forDocument(page.documentId).asReversed().filter { it.position > page.position }
                     .forEach { db.pages().setPosition(it.id,it.position+1) }
-                db.pages().setEdits(pageId, recipe(a,b))
+                check(db.pages().setEdits(pageId, recipe(a,b), page.revision, true) == 1)
                 db.pages().insert(PageEntity(documentId = page.documentId, position = page.position+1,
                     originalPath = copy.path, width = 0, height = 0, sizeBytes = copy.length(), editsJson = recipe(b,a)))
                 db.documents().touch(page.documentId,System.currentTimeMillis())
             }
-            text.forget(pageId)
-            db.pages().get(pageId)?.let { renderPage(it) }
+            text.discardStale(page)
             renderDocument(page.documentId)
             text.scheduleIfWanted(page.documentId)
         }
@@ -605,7 +616,8 @@ class PageStore(
             cleanupJobs[listed.id]?.join()
             renderJobs[listed.id]?.join()
             val page = db.pages().get(listed.id) ?: return@forEach
-            if (page.renderPath == null || !File(page.renderPath).exists()) renderNow(page)
+            if (page.renderPath?.let(::File)?.isFile != true) renderNow(page)
+            check(db.pages().get(page.id)?.renderPath?.let(::File)?.isFile == true) { "Page not ready" }
         }
     }
 
@@ -640,7 +652,8 @@ class PageStore(
         scope.launch {
             db.documents().setState(documentId, ProcessingState.Enhancing.name)
             db.pages().forDocument(documentId).filter { it.renderPath == null }.map { renderPage(it) }.forEach { it.join() }
-            db.documents().setState(documentId, ProcessingState.Idle.name)
+            val ready = db.pages().forDocument(documentId).all { it.renderPath != null }
+            db.documents().setState(documentId, if (ready) ProcessingState.Idle.name else ProcessingState.Failed.name)
         }
     }
 
@@ -657,7 +670,15 @@ class PageStore(
         return job
     }
 
-    private suspend fun renderNow(entity: PageEntity) = renderPermits.withPermit {
+    private val renderLocks = Array(32) { kotlinx.coroutines.sync.Mutex() }
+
+    private suspend fun renderNow(entity: PageEntity) = renderLocks[entity.id.mod(renderLocks.size)].withLock {
+        val current = db.pages().get(entity.id) ?: return@withLock
+        if (current.renderPath?.let(::File)?.isFile == true) return@withLock
+        renderPermits.withPermit { renderCurrent(current) }
+    }
+
+    private suspend fun renderCurrent(entity: PageEntity) {
         val page = withMeasuredBend(entity)
         val result = runCatching {
             withContext(Dispatchers.Default) {
@@ -665,7 +686,7 @@ class PageStore(
                 val render = PageRenderer.render(source, EditsJson.read(page.editsJson))
                 source.recycle()
                 val dir = File(page.originalPath).parentFile!!
-                val stamp = System.currentTimeMillis()
+                val stamp = UUID.randomUUID()
                 val renderFile = File(dir, "render-$stamp.jpg")
                 val thumbFile = File(dir, "thumb-$stamp.webp")
                 PageRenderer.saveJpeg(render, renderFile)
@@ -676,13 +697,11 @@ class PageStore(
         }
         result.onSuccess { (render, thumb, size) ->
             // A newer edit may have landed while this one rendered; only the current recipe's output is kept.
-            val current = db.pages().get(page.id)
-            if (current == null || current.editsJson != page.editsJson) {
+            if (db.pages().setRender(page.id, render.path, thumb.path, size, page.revision) != 1) {
                 render.delete()
                 thumb.delete()
-                return@withPermit
+                return
             }
-            db.pages().setRender(page.id, render.path, thumb.path, size)
             withContext(Dispatchers.IO) {
                 render.parentFile?.listFiles()
                     ?.filter { (it.name.startsWith("render-") || it.name.startsWith("thumb-")) && it != render && it != thumb }
@@ -690,6 +709,7 @@ class PageStore(
             }
         }
         result.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
             Log.e(TAG, "Render failed for page ${page.id}", it)
             db.documents().setState(page.documentId, ProcessingState.Failed.name)
         }
@@ -700,9 +720,8 @@ class PageStore(
         val edits = EditsJson.read(page.editsJson)
         if (!edits.flatten || edits.curve != null) return page
         val json = EditsJson.write(edits.copy(curve = withContext(Dispatchers.Default) { measureCurve(page.originalPath, edits) }))
-        if (db.pages().get(page.id)?.editsJson != page.editsJson) return page
-        db.pages().setEdits(page.id, json)
-        return page.copy(editsJson = json)
+        if (db.pages().setEdits(page.id, json, page.revision, false) != 1) return page
+        return page.copy(editsJson = json, revision = page.revision + 1)
     }
 
     /**
@@ -898,6 +917,7 @@ class PageStore(
                     PdfPageFormat.Letter -> PdfPageSize.Letter
                 }
                 // Cards always print on a real sheet, so Auto means A4 for them.
+                ensureUnchanged(listedPages)
                 val writer = JpegPdfWriter(format, password)
                 if (row?.kind == DocumentKind.IdCard.name) {
                     writer.writeCards(pages, out, row.title)
@@ -958,6 +978,12 @@ class PageStore(
         }
     }
 
+    private suspend fun ensureUnchanged(pages: List<PageEntity>) {
+        if (pages.isEmpty()) return
+        val current = db.pages().forDocument(pages.first().documentId).associateBy { it.id }
+        check(pages.all { current[it.id]?.revision == it.revision }) { "Pages changed during export" }
+    }
+
     private suspend fun selectedPages(documentId: Long, selected: Set<Long>?): List<PageEntity> {
         val all = db.pages().forDocument(documentId)
         if (selected == null) return all
@@ -970,19 +996,26 @@ class PageStore(
     fun profiles() = dev.olaf.oscanner.core.ocr.VisionPack(context).profiles().filterNot { it == "BF16" }
     fun profile() = dev.olaf.oscanner.core.ocr.VisionPack(context).active
     fun selectProfile(value: String) = dev.olaf.oscanner.core.ocr.VisionPack(context).select(value)
+    fun pairedComputer() = runCatching {
+        dev.olaf.oscanner.core.ocr.PcPair.load(context).let { it.host to it.pin }
+    }.getOrNull()
+
     fun localReady() = dev.olaf.oscanner.core.ocr.VisionPack(context).quantized && dev.olaf.oscanner.core.ocr.VisionReader.supported
 
-    suspend fun queueRebuild(documentId: Long, strokes: List<IgnoreInk>, ids: Set<Long>, local: Boolean, repair: Boolean = false, original: Boolean = false) = withContext(Dispatchers.IO) { BackgroundJobs.enqueue(context,documentId,strokes.filter { it.page in ids },ids,local,repair,original) }
+    suspend fun queueRebuild(documentId: Long, strokes: List<IgnoreInk>, ids: Set<Long>, local: Boolean, repair: Boolean = false, original: Boolean = false, force: Boolean = false, computer: Pair<String, String>? = null, revisions: Map<Long, Long> = emptyMap(), directRegions: Boolean = false) = withContext(Dispatchers.IO) {
+        require(strokes.all { it.page in ids })
+        BackgroundJobs.enqueue(context, documentId, strokes, ids, local, repair, original, force, computer, revisions, directRegions)
+    }
 
-    internal suspend fun rebuildDocument(documentId: Long, dir: File, pin: String, masked: Boolean, subset: Boolean, local: Boolean, profile: String?, repair: Boolean, originalInput: Boolean, progress: suspend (Int, Int) -> Unit): Long = withContext(Dispatchers.IO) {
+    internal suspend fun rebuildDocument(documentId: Long, dir: File, pin: String, host: String, masked: Boolean, subset: Boolean, local: Boolean, profile: String?, repair: Boolean, originalInput: Boolean, force: Boolean, trace: OcrTrace, directRegions: Boolean, progress: suspend (Int, Int) -> Unit): Long = withContext(Dispatchers.IO) {
         val prefix = if (repair) dir.name.replaceFirst("rebuild-", "restore-") else dir.name
         val marker = prefix + "-0"
-        db.pages().publishedRebuild("%/" + marker + "/original.jpg")?.let {
+        (db.pages().completedJob(prefix) ?: db.pages().publishedRebuild("%/" + marker + "/original.jpg"))?.let {
             renderDocument(it)
             return@withContext it
         }
         val pair = if (local) null else dev.olaf.oscanner.core.ocr.PcPair.load(context).also {
-            check(it.pin == pin)
+            check(it.pin == pin && it.host == host)
             if (!it.request().getBoolean("online")) throw java.io.IOException("PC offline")
         }
         if (local && !repair) check(localReady())
@@ -992,6 +1025,7 @@ class PageStore(
         val pages = selectedPages(documentId,scope)
         check(source.deletedAt == null && pages.isNotEmpty())
         dir.mkdirs()
+        if (!repair) ConfirmedPages.verify(dir, pages.associate { it.id to it.revision })
         val revision = File(dir,"revision")
         val ink = if (masked) IgnoreMask.load(dir).also { require(it.isNotEmpty()) }.groupBy { it.page } else emptyMap()
         // A changed crop invalidates brush coordinates. Never silently send an unmasked page.
@@ -999,9 +1033,9 @@ class PageStore(
             val page = pages.single { it.id == id }
             check(strokes.all { it.render == page.renderPath })
         }
-        val uv = if (repair || originalInput) OriginalRepair(context,pages,dir,ink.keys) else null
+        val uv = if (repair || originalInput) OriginalRepair(context,pages,dir,ink.keys,force,repair) else null
         val corrections = if (uv == null) SpreadReview.corrections(pages).filterKeys { it !in ink } else emptyMap()
-        val snapshot = pages.joinToString("\n") { it.id.toString()+"|"+it.editsJson+"|"+it.renderPath }
+        val snapshot = pages.joinToString("\n") { it.id.toString()+"|"+it.revision+"|"+it.editsJson+"|"+it.renderPath }
         if (revision.exists()) check(revision.readText() == snapshot) else revision.writeText(snapshot)
         run {
             val reader = dev.olaf.oscanner.core.ocr.RebuildResponse
@@ -1022,27 +1056,40 @@ class PageStore(
                         if (json.has("fallback")) fallback += index+1
                         CapturedImage(file,null,flat=true,words=words)
                     }.getOrNull()
-                    if (cached != null) return@mapIndexed cached
+                    if (cached != null) { trace.event("cache_hit"); return@mapIndexed cached }
                 }
                 check(db.documents().getRow(documentId)?.let { it.deletedAt == null } == true)
-                check(db.pages().get(page.id)?.editsJson == page.editsJson)
+                check(db.pages().get(page.id)?.revision == page.revision)
                 val sourceImage = if (uv != null && page.id !in ink)
                     PageRenderer.loadUpright(uv.prepare(page).path,2200)
                 else corrections[page.id]?.let { corrected ->
                     val raw = PageRenderer.loadUpright(page.originalPath, 3200)
                     try { PageRenderer.render(raw, corrected, 2200) } finally { raw.recycle() }
                 } ?: PageRenderer.loadUpright(checkNotNull(page.renderPath), 2200)
+                trace.event("prepared ${sourceImage.width}x${sourceImage.height}")
                 val image = IgnoreMask.apply(sourceImage, ink[page.id].orEmpty())
                 val bytes = java.io.ByteArrayOutputStream()
                 val offline = try {
-                    if (local) modelQueue.withLock { localRebuild(context, image, bytes, profile) } else {
+                    if (local) {
+                        trace.event("waiting_model_queue")
+                        modelQueue.withLock { localRebuild(context, image, bytes, profile, trace, directRegions) }
+                    } else {
                         check(image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, bytes))
                         null
                     }
                 } finally { image.recycle() }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                check(db.pages().get(page.id)?.editsJson == page.editsJson)
-                val result = offline ?: modelQueue.withLock { checkNotNull(pair).request(bytes.toByteArray(), rebuild = true) }
+                check(db.pages().get(page.id)?.revision == page.revision)
+                val result = offline ?: modelQueue.withLock {
+                    val live = checkNotNull(db.pages().get(page.id))
+                    check(live.revision == page.revision && live.renderPath == page.renderPath)
+                    check(db.documents().getRow(documentId)?.let { it.deletedAt == null } == true)
+                    val destination = dev.olaf.oscanner.core.ocr.PcPair.load(context)
+                    check(destination.pin == pin && destination.host == checkNotNull(pair).host)
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    trace.event("pc_request")
+                    destination.request(bytes.toByteArray(), rebuild = true).also { trace.event("pc_response") }
+                }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 check(result.getInt("version") == 1)
                 file.writeBytes(if (local) bytes.toByteArray() else android.util.Base64.decode(result.getString("jpeg"), android.util.Base64.DEFAULT))
@@ -1054,43 +1101,75 @@ class PageStore(
                 CapturedImage(file, null, flat = true, words = reader.parseResult(result))
             }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            check(selectedPages(documentId,scope).map { it.id to it.editsJson } == pages.map { it.id to it.editsJson })
-            progress(pages.size+1,pages.size)
-            val target = db.withTransaction {
-                check(db.documents().getRow(documentId)?.let { it.deletedAt == null } == true)
-                check(selectedPages(documentId,scope).map { it.id to it.editsJson } == pages.map { it.id to it.editsJson })
-                val now = System.currentTimeMillis()
-                val id = db.documents().insert(DocumentEntity(
-                    title = (if (repair) "修复-" else "重建-") + source.title, folderId = source.folderId, createdAt = now,
-                    note = listOfNotNull(
-                        if (repair) "UVDoc 本机修复" else if (local) "本机 $profile 重排，请对照原件核对图表。" else null,
-                        fallback.takeIf { it.isNotEmpty() }?.joinToString("、", "以下页面保留扫描图："),
-                        secondary.takeIf { it.isNotEmpty() }?.joinToString("、", "以下页面使用备用文字重排，请核对公式：")
-                    ).joinToString("\n").ifEmpty { null },
-                    updatedAt = now, state = ProcessingState.Enhancing.name, kind = DocumentKind.Document.name))
-                val folders = mutableListOf<File>()
-                try {
-                    staged.forEachIndexed { index, item ->
-                        val folder = File(docsDir, "$id/" + prefix + "-$index")
-                        folders.add(folder)
-                        folder.mkdirs()
-                        val original = item.file.copyTo(File(folder,"original.jpg"), overwrite=true)
-                        if (!repair) {
-                            File(dir,"$index.json").copyTo(File(folder,"rebuild.json"),overwrite=true)
-                            text.writeOcr(File(folder,"ocr.json"),checkNotNull(item.words))
-                        }
-                        if (pages[index].id !in ink) {
-                            File(checkNotNull(pages[index].renderPath)).copyTo(File(folder,"before.jpg"),overwrite=true)
-                        }
-                        db.pages().insert(PageEntity(documentId=id, position=index, originalPath=original.path,
-                            width=0, height=0, sizeBytes=original.length(), ocrText=item.words?.text,
-                            editsJson=EditsJson.write(PageEdits(quad=Quad.Full,filter=PageFilter.Original))))
-                    }
-                } catch (error: Throwable) {
-                    folders.forEach { it.deleteRecursively() }
-                    throw error
+            check(selectedPages(documentId,scope).map { it.id to it.revision } == pages.map { it.id to it.revision })
+            val frames = staged.mapIndexed { index, item ->
+                if (!repair || checkNotNull(uv).outcome(pages[index].id) == RepairOutcome.SPREAD) Quad.Full else {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val preview = PageRenderer.loadUpright(item.file.path,960)
+                    try {
+                        val w = preview.width
+                        val h = preview.height
+                        val pixels = IntArray(w*h)
+                        preview.getPixels(pixels,0,w,0,0,w,h)
+                        dev.olaf.oscanner.core.imaging.RepairCrop.detect(pixels,w,h)
+                    } finally { preview.recycle() }
                 }
-                id
+            }
+            progress(pages.size+1,pages.size)
+            // Copy large files before taking the Room write lock. Only same-volume renames happen inside.
+            val prepared = File(docsDir, ".pending-$prefix")
+            val moved = mutableListOf<File>()
+            val target = try {
+                if (prepared.exists()) check(prepared.deleteRecursively())
+                staged.forEachIndexed { index, item ->
+                    val folder = File(prepared, index.toString())
+                    check(folder.mkdirs())
+                    item.file.copyTo(File(folder,"original.jpg"), overwrite=true)
+                    if (repair) {
+                        val report = File(dir,"uv-${pages[index].id}.txt").readText()
+                        val crop = if (checkNotNull(uv).outcome(pages[index].id) == RepairOutcome.SPREAD) "沿书脊分裁" else if (frames[index] == Quad.Full) "未裁边" else "已裁边"
+                        File(folder,"repair.txt").writeText(report.replace("保留原页","未展平")+" · "+crop)
+                    } else {
+                        File(dir,"$index.json").copyTo(File(folder,"rebuild.json"),overwrite=true)
+                        text.writeOcr(File(folder,"ocr.json"),checkNotNull(item.words))
+                    }
+                    if (pages[index].id !in ink) {
+                        File(checkNotNull(pages[index].renderPath)).copyTo(File(folder,"before.jpg"),overwrite=true)
+                    }
+                }
+                db.withTransaction {
+                    check(db.documents().getRow(documentId)?.let { it.deletedAt == null } == true)
+                    check(selectedPages(documentId,scope).map { it.id to it.revision } == pages.map { it.id to it.revision })
+                    val now = System.currentTimeMillis()
+                    val id = db.documents().insert(DocumentEntity(
+                        sourceJob = prefix, title = (if (repair) "修复-" else "重建-") + source.title, folderId = source.folderId, createdAt = now,
+                        note = listOfNotNull(
+                            if (repair) "UVDoc 本机修复" else if (local) "本机 $profile 重排，请对照原件核对图表。" else null,
+                            fallback.takeIf { it.isNotEmpty() }?.joinToString("、", "以下页面保留扫描图："),
+                            secondary.takeIf { it.isNotEmpty() }?.joinToString("、", "以下页面使用备用文字重排，请核对公式：")
+                        ).joinToString("\n").ifEmpty { null },
+                        updatedAt = now, state = ProcessingState.Enhancing.name, kind = DocumentKind.Document.name))
+                    val destination = File(docsDir, id.toString())
+                    check(destination.isDirectory || destination.mkdirs())
+                    staged.forEachIndexed { index, item ->
+                        val folder = File(destination, "$prefix-$index")
+                        check(!folder.exists())
+                        check(File(prepared, index.toString()).renameTo(folder))
+                        moved.add(folder)
+                        db.pages().insert(PageEntity(documentId=id, position=index, originalPath=File(folder, "original.jpg").path, rebuilt = !repair,
+                            width=0, height=0, sizeBytes=item.file.length(), ocrText=item.words?.text,
+                            editsJson=EditsJson.write(PageEdits(quad=frames[index],filter=PageFilter.Original))))
+                    }
+                    id
+                }
+            } catch (error: Throwable) {
+                // A cancellation can arrive after commit. Never remove a published document.
+                withContext(NonCancellable) {
+                    if (db.pages().completedJob(prefix) == null) moved.forEach { it.deleteRecursively() }
+                }
+                throw error
+            } finally {
+                prepared.deleteRecursively()
             }
             renderDocument(target)
             target
@@ -1165,18 +1244,19 @@ class PageStore(
 
     suspend fun selectedWord(documentId: Long, selected: Set<Long>): File {
         val pages = selectedPages(documentId, selected)
-        require(pages.all { it.originalPath.contains("/rebuild-") })
+        require(pages.all { it.rebuilt })
         return exportDocx(documentId, selected)
     }
 
     /** All recognized text as a .txt in the share cache; pages separated by a blank line. */
     suspend fun exportText(documentId: Long): File {
         val title = safeName(db.documents().getRow(documentId)?.title ?: "Scan")
-        val body = db.pages().forDocument(documentId)
-            .mapNotNull { it.ocrText?.takeIf(String::isNotBlank) }
+        val source = db.pages().forDocument(documentId)
+        val body = source.mapNotNull { it.ocrText?.takeIf(String::isNotBlank) }
             .joinToString("\n\n")
         return withContext(Dispatchers.IO) {
-            File(exportsDir.apply { mkdirs() }, "$title.txt").apply { writeText(body) }
+            ensureUnchanged(source)
+            File(File(exportsDir, UUID.randomUUID().toString()).apply { mkdirs() }, "$title.txt").apply { writeText(body) }
         }
     }
 
@@ -1188,16 +1268,18 @@ class PageStore(
     suspend fun exportDocx(documentId: Long, selected: Set<Long>? = null): File {
         awaitRenders(documentId)
         val title = db.documents().getRow(documentId)?.title ?: "Scan"
-        val pages = selectedPages(documentId, selected).map { page ->
+        val source = selectedPages(documentId, selected)
+        val pages = source.map { page ->
             withContext(Dispatchers.Default) {
                 // Keep photographs and pages without OCR in their original reading order.
-                val rebuilt = if (EditsJson.read(page.editsJson) == PageEdits(quad=Quad.Full,filter=PageFilter.Original))
+                val rebuilt = if (page.rebuilt && EditsJson.read(page.editsJson) == PageEdits(quad=Quad.Full,filter=PageFilter.Original))
                     rebuiltWord(File(page.originalPath),page.ocrText.orEmpty()) else null
                 rebuilt ?: layout(page)?.takeIf { it.isNotEmpty() } ?: listOf(renderedPicture(page))
             }
         }
         require(pages.isNotEmpty()) { "No pages to export" }
         return withContext(Dispatchers.IO) {
+            ensureUnchanged(source)
             File(File(exportsDir, UUID.randomUUID().toString()).apply { mkdirs() }, "${safeName(title)}.docx").apply {
                 outputStream().buffered().use { DocxWriter.writeLayout(title, pages, it) }
             }
@@ -1262,8 +1344,8 @@ class PageStore(
         return withContext(Dispatchers.IO) {
             val temp = File(context.cacheDir, "pptx-${UUID.randomUUID()}").apply { mkdirs() }
             try {
-                val slides = pages.mapNotNull { page ->
-                    val render = page.renderPath?.let(::File)?.takeIf(File::exists) ?: return@mapNotNull null
+                val slides = pages.map { page ->
+                    val render = checkNotNull(page.renderPath?.let(::File)?.takeIf(File::isFile))
                     val jpeg = compress(render, PdfQuality.Balanced, watermark, temp)
                     val size = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         .also { android.graphics.BitmapFactory.decodeFile(jpeg.path, it) }
@@ -1271,7 +1353,8 @@ class PageStore(
                     PptxSlide(jpeg.readBytes(), size.outWidth, size.outHeight, text)
                 }
                 require(slides.isNotEmpty()) { "Nothing to export" }
-                File(exportsDir.apply { mkdirs() }, "${safeName(title)}.pptx").apply {
+                ensureUnchanged(pages)
+                File(File(exportsDir, UUID.randomUUID().toString()).apply { mkdirs() }, "${safeName(title)}.pptx").apply {
                     outputStream().buffered().use { PptxWriter.write(title, slides, it) }
                 }
             } finally {
@@ -1287,13 +1370,15 @@ class PageStore(
      */
     suspend fun exportXlsx(documentId: Long): File {
         val title = db.documents().getRow(documentId)?.title ?: "Scan"
-        val sheets = db.pages().forDocument(documentId).mapIndexedNotNull { i, page ->
+        val source = db.pages().forDocument(documentId)
+        val sheets = source.mapIndexedNotNull { i, page ->
             val words = visibleWords(page)
             if (words.isEmpty()) null else "Page ${i + 1}" to TableLayout.cells(words)
         }
         require(sheets.isNotEmpty()) { "No page has been read yet" }
+        ensureUnchanged(source)
         return withContext(Dispatchers.IO) {
-            File(exportsDir.apply { mkdirs() }, "${safeName(title)}.xlsx").apply {
+            File(File(exportsDir, UUID.randomUUID().toString()).apply { mkdirs() }, "${safeName(title)}.xlsx").apply {
                 outputStream().buffered().use { XlsxWriter.write(sheets, it) }
             }
         }
@@ -1303,9 +1388,11 @@ class PageStore(
     suspend fun markWrong(pageIds: List<Long>, wrong: Boolean) = db.pages().setWrong(pageIds, wrong)
 
     /** Replaces a page's text with the user's corrections. Boxes for the PDF stay as read. */
-    suspend fun setText(pageId: Long, value: String) {
-        db.pages().setText(pageId, value)
-        vision.discard(pageId)
+    suspend fun setText(page: Page, value: String) = db.withTransaction {
+        val current = db.pages().get(page.id) ?: return@withTransaction
+        if (current.revision != page.revision) return@withTransaction
+        db.pages().setText(page.id, value)
+        vision.discard(page.id)
     }
 
     /** The page's last translation, while its text is still what was translated. */
@@ -1409,7 +1496,7 @@ class PageStore(
                     check(compress(render, PdfQuality.Best, watermark, dir).renameTo(target))
                     target
                 }
-            }
+            }.also { ensureUnchanged(pages) }
         }
     }
 
@@ -1425,7 +1512,9 @@ class PageStore(
     suspend fun exportIdPhoto(documentId: Long, index: Int, size: IdPhotoSize, background: IdBackground): List<File>? {
         val page = db.pages().forDocument(documentId).getOrNull(index) ?: return null
         val title = safeName(db.documents().getRow(documentId)?.title ?: "Scan")
-        val turn = EditsJson.read(page.editsJson).rotation
+        val recipe = EditsJson.read(page.editsJson)
+        check(recipe.redactions.isEmpty()) { "ID photo requires an unredacted page" }
+        val turn = recipe.rotation
         return withContext(Dispatchers.Default) {
             val photo = PageRenderer.loadUpright(page.originalPath, ID_SOURCE_SIDE).let { source ->
                 if (((turn % 360) + 360) % 360 == 0) {
@@ -1438,7 +1527,8 @@ class PageStore(
             val made = IdPhoto.fromPhoto(photo, size, background)
             photo.recycle()
             made ?: return@withContext null
-            val dir = exportsDir.apply { mkdirs() }
+            ensureUnchanged(listOf(page))
+            val dir = File(exportsDir, UUID.randomUUID().toString()).apply { mkdirs() }
             listOf(made.first to "$title ID photo.jpg", made.second to "$title ID photos 4x6 in.jpg").map { (jpeg, name) ->
                 File(dir, name).apply { writeBytes(jpeg) }
             }
@@ -1541,7 +1631,8 @@ class PageStore(
 
     /** Finishes documents left part-made when the app last stopped: pages not yet rendered. */
     suspend fun finishInterrupted() {
-        db.documents().idsInState(ProcessingState.Enhancing.name).forEach { renderDocument(it) }
+        (db.documents().idsInState(ProcessingState.Enhancing.name) + db.pages().incompleteDocuments()).distinct().forEach { renderDocument(it) }
+        scope.launch(Dispatchers.IO) { runCatching { BackgroundJobs.cleanFinished(context) } }
         redrawCleanedPages()
     }
 
@@ -1565,7 +1656,7 @@ class PageStore(
                     setEdits(page.id, edits.copy(printed = printed, printByLook = true, printFinder = PRINT_FINDER))
                     renderJobs[page.id]?.join()
                 } else {
-                    renderPage(page).join()
+                    if (db.pages().setEdits(page.id, page.editsJson, page.revision, false) == 1) renderPage(page).join()
                 }
             }
             withContext(Dispatchers.IO) { mark.writeText(CLEANUP_VERSION.toString()) }
@@ -1635,4 +1726,6 @@ private fun PageEntity.toModel() = Page(
     edits = EditsJson.read(editsJson),
     text = ocrText,
     wrong = wrong,
+    revision = revision,
+    rebuilt = rebuilt,
 )

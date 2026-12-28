@@ -246,6 +246,11 @@ internal fun OcrPicker(viewModel: TextViewModel, pageId: Long, open: Boolean, se
                             } else if (!connecting) {
                                 TextButton({ pc = null; code = "" }) { Text(stringResource(R.string.pc_change)) }
                             }
+                            if (!connecting) TextButton({
+                                pc = null
+                                code = ""
+                                PcPair.forget(context)
+                            }) { Text(stringResource(R.string.pc_forget)) }
                         }
                         if (ready) TextButton({
                             runTask(R.string.ocr_failed) { queue.discard(pageId) }

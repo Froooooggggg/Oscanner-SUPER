@@ -26,6 +26,7 @@ data class RedactUiState(
     /** Words read on the page; empty if it hasn't been read yet. */
     val words: List<WordBox> = emptyList(),
     val saved: Boolean = false,
+    val saveFailed: Boolean = false,
 ) {
     val changed: Boolean get() = page != null && areas != page.edits.redactions
 
@@ -97,8 +98,10 @@ class RedactViewModel(
         val s = _state.value
         val page = s.page ?: return
         viewModelScope.launch {
-            store.setEdits(page.id, page.edits.copy(redactions = s.areas))
-            _state.update { it.copy(saved = true) }
+            val ok = runCatching {
+                store.setEdits(page.id, page.edits.copy(redactions = s.areas), page.revision)
+            }.getOrDefault(false)
+            _state.update { it.copy(saved = ok, saveFailed = !ok) }
         }
     }
 

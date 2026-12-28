@@ -57,7 +57,7 @@ internal fun IgnoreEditor(pages: List<Page>, initial: Int, initialInk: List<Igno
                     Text(stringResource(R.string.ignore_title), Modifier.weight(1f))
                     TextButton({ save(false) },enabled=!busy) { Text(stringResource(R.string.document_ok)) }
                     TextButton({ save(true) }, enabled = !busy) {
-                        Text(stringResource(R.string.rebuild_count,pages.size))
+                        Text(stringResource(R.string.ink_review))
                     }
                 }
                 if (failed) Text(stringResource(R.string.document_failed))

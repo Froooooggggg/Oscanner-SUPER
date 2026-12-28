@@ -58,4 +58,5 @@
     <string name="formula_show">Render formulas</string>
     <string name="ocr_q8">PaddleOCR-VL 1.8 · Offline</string>
     <string name="vl_profile">Vision / text · %1$s · Tap to switch</string>
+    <string name="pc_forget">Forget saved PC</string>
 </resources>

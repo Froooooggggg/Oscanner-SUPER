@@ -72,6 +72,7 @@ class PcPair private constructor(val host: String, val pin: String, private val 
             require(ip[0] == 10 || ip[0] == 192 && ip[1] == 168 || ip[0] == 172 && ip[1] in 16..31)
             return PcPair(parts[0], parts[1], parts[2])
         }
+        fun forget(context: Context) = file(context).delete()
         fun load(context: Context) = parse(file(context).readFully().decodeToString())
         fun connect(context: Context, code: String): Pair<String,String> {
             val pair = if (code.isBlank()) load(context) else parse(code)

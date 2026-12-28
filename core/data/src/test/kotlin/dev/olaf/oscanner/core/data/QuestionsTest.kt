@@ -5,6 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class QuestionsTest {
+    @Test fun readsQuestionNumbersWithInvisibleOcrCharacters() {
+        val sheet = page(0.1f to "\uFEFF1. First", 0.1f to "2\u200B. Second",
+            0.1f to "\u200C3\u200D. Third", 0.1f to "Ordinary text")
+        assertEquals(listOf(1, 2, 3), QuestionNumbers.find(sheet).map { it.number })
+        assertEquals(listOf(1, 2, 3), Questions.starts(listOf(sheet)).map { it.number })
+    }
+
     @Test fun keepsLowOptionOnSlantedPage() {
         val sheet = listOf(PdfWord("1.First", 0.1f, 0.1f, 0.3f, 0.13f),
             PdfWord("D.answer", 0.7f, 0.28f, 0.9f, 0.31f),

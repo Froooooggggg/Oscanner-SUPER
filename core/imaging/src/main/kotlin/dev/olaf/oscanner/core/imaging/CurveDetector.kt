@@ -32,7 +32,12 @@ import kotlin.math.sqrt
 object CurveDetector {
 
     /** [page] is RGB, straightened and not yet turned; [view] is where the camera was over it. */
-    fun detect(page: Mat, view: Viewpoint? = null): PageCurve {
+    fun detect(page: Mat, view: Viewpoint? = null): PageCurve =
+        measure(page,view,false)!!
+
+    internal fun measuredCurve(page: Mat): PageCurve? = measure(page,null,true)
+
+    private fun measure(page: Mat, view: Viewpoint?, requireFit: Boolean): PageCurve? {
         val aspect = page.rows().toDouble() / page.cols()
         val scale = WORK_WIDTH.toDouble() / page.cols()
         val small = Mat()
@@ -46,6 +51,7 @@ object CurveDetector {
         val traced = if (rules.size >= MIN_RULES) rules + textBeyond(rules, textLines(gray)) else textLines(gray)
         val bend = try {
             val fitted = fit(traced)
+            if (requireFit && fitted == null) return null
             if (fitted == null || fitted.size() < MIN_BEND) return TextSkew.detect(gray)
             fitted
         } finally {

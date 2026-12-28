@@ -95,15 +95,16 @@ class DocumentViewModel(
     fun profiles() = store.profiles()
     fun profile() = store.profile()
     fun selectProfile(value: String) = store.selectProfile(value)
+    fun pairedComputer() = store.pairedComputer()
     fun localReady() = store.localReady()
 
-    fun repair(ids: Set<Long>) = work(Busy.Rebuilding) {
-        store.queueRebuild(documentId, emptyList(),ids,local=true,repair=true)
+    fun repair(ids: Set<Long>, force: Boolean) = work(Busy.Rebuilding) {
+        store.queueRebuild(documentId, emptyList(),ids,local=true,repair=true,force=force)
         null
     }
 
-    fun rebuild(local: Boolean, strokes: List<dev.olaf.oscanner.core.data.IgnoreInk> = emptyList(), ids: Set<Long> = state.value.pages.map { it.id }.toSet(), original: Boolean = false) = work(Busy.Rebuilding) {
-        store.queueRebuild(documentId, strokes,ids,local,original=original)
+    fun rebuild(local: Boolean, computer: Pair<String, String>?, strokes: List<dev.olaf.oscanner.core.data.IgnoreInk>, revisions: Map<Long, Long>, original: Boolean, directRegions: Boolean) = work(Busy.Rebuilding) {
+        store.queueRebuild(documentId, strokes,revisions.keys,local,original=original,computer=computer,revisions=revisions,directRegions=directRegions)
         null
     }
 

@@ -107,7 +107,7 @@ class TextViewModel(
     }
 
     fun save(page: Page, text: String) {
-        viewModelScope.launch { store.setText(page.id, text) }
+        viewModelScope.launch { store.setText(page, text) }
     }
 
     private val _translation = MutableStateFlow(TranslationUi())

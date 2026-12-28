@@ -34,6 +34,8 @@ secrets.properties
 *.pem
 *.key
 
+AGENTS.md
+
 # Optional local OCR packs
 *.gguf
 PaddleOCR-VL-*-offline.zip
@@ -51,3 +53,18 @@ node_modules/
 **/pairing
 **/service.p12
 /手机安装包/
+
+# Local development agreements, training inputs and diagnostics
+**/.codex-attachments/
+**/training-data/
+**/training_data/
+**/datasets/
+**/checkpoints/
+**/训练数据/
+diagnostics.txt
+*.pt
+*.pth
+*.ckpt
+**/training/
+**/train_data/
+**/train-data/

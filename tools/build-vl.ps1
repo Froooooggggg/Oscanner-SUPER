@@ -1,6 +1,9 @@
 param(
     [ValidateSet("arm64-v8a", "x86_64")]
     [string[]]$Architectures = @("arm64-v8a", "x86_64"),
+    [switch]$Hexagon,
+    [string]$HexCmake = "cmake.exe",
+    [string]$Python = "python.exe",
     [string]$Sdk = $env:ANDROID_HOME
 )
 $ErrorActionPreference = "Stop"
@@ -45,4 +48,30 @@ foreach ($abi in $Architectures) {
     & $strip --strip-unneeded -o "$dest/$library" "$build/libscanner_vl.so"
     if ($LASTEXITCODE) { throw "Strip failed for $abi" }
 }
+}
+
+if ($Hexagon) {
+    if ($Architectures -notcontains "arm64-v8a") { throw "Hexagon needs arm64-v8a" }
+    if (!$env:HEXAGON_SDK_ROOT) { throw "Set HEXAGON_SDK_ROOT for the pinned Hexagon SDK" }
+    $build = Join-Path $root ".gradle/htp"
+    $pythonPath = (Get-Command $Python -ErrorAction Stop).Source
+    & $HexCmake -S "$root/core/ocr/src/main/cpp" -B $build -G Ninja `
+        "-DCMAKE_MAKE_PROGRAM=$tools/ninja.exe" "-DCMAKE_TOOLCHAIN_FILE=$toolchain" `
+        "-DLLAMA_SOURCE=$source" "-DANDROID_ABI=arm64-v8a" "-DANDROID_PLATFORM=android-26" `
+        "-DGGML_CPU_ARM_ARCH=armv8-a+fp16+dotprod" "-DANDROID_STL=c++_static" `
+        "-DCMAKE_BUILD_TYPE=Release" "-DSCANNER_HEXAGON=ON" "-DPREBUILT_LIB_DIR=android_Release_aarch64" "-DPython3_EXECUTABLE=$pythonPath"
+    if ($LASTEXITCODE) { throw "Hexagon configuration failed" }
+    & $HexCmake --build $build --target scanner_vl llama/ggml/src/ggml-hexagon/htp-v79-prefix/src/htp-v79-stamp/htp-v79-configure -j 8
+    if ($LASTEXITCODE) { throw "Hexagon host build failed" }
+    $htp = "$source/ggml/src/ggml-hexagon/htp"
+    $dspDir = "$build/llama/ggml/src/ggml-hexagon/htp-v79-prefix/src/htp-v79-build"
+    & $HexCmake -S $htp -B $dspDir "-DCMAKE_PROJECT_INCLUDE=$PSScriptRoot/htp-paths.cmake"
+    if ($LASTEXITCODE) { throw "Hexagon DSP configuration failed" }
+    & $HexCmake --build $dspDir -j 8
+    if ($LASTEXITCODE) { throw "Hexagon build failed" }
+    $dest = Join-Path $root ".gradle/vl/libs/arm64-v8a"
+    $dsp = "$dspDir/libggml-htp-v79.so"
+    Copy-Item -LiteralPath $dsp -Destination $dest -ErrorAction Stop
+    & $strip --strip-unneeded -o "$dest/libscanner_vl_htp.so" "$build/libscanner_vl_htp.so"
+    if ($LASTEXITCODE) { throw "Hexagon host strip failed" }
 }

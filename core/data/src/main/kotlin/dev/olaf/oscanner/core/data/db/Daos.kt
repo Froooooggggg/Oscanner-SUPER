@@ -118,6 +118,12 @@ interface DocumentDao {
 
 @Dao
 interface PageDao {
+    @Query("SELECT DISTINCT p.documentId FROM pages p JOIN documents d ON d.id = p.documentId WHERE p.renderPath IS NULL AND d.deletedAt IS NULL")
+    suspend fun incompleteDocuments(): List<Long>
+
+    @Query("SELECT id FROM documents WHERE sourceJob = :job LIMIT 1")
+    suspend fun completedJob(job: String): Long?
+
     @Query("SELECT documentId FROM pages WHERE originalPath LIKE :suffix LIMIT 1")
     suspend fun publishedRebuild(suffix: String): Long?
 
@@ -140,11 +146,14 @@ interface PageDao {
     @Insert
     suspend fun insert(page: PageEntity): Long
 
-    @Query("UPDATE pages SET editsJson = :editsJson WHERE id = :id")
-    suspend fun setEdits(id: Long, editsJson: String)
+    @Query("""UPDATE pages SET editsJson = :editsJson, revision = revision + 1,
+        renderPath = NULL, thumbPath = NULL, ocrText = CASE WHEN :forget THEN NULL ELSE ocrText END
+        WHERE id = :id AND revision = :expected""")
+    suspend fun setEdits(id: Long, editsJson: String, expected: Long, forget: Boolean): Int
 
-    @Query("UPDATE pages SET renderPath = :renderPath, thumbPath = :thumbPath, sizeBytes = :sizeBytes WHERE id = :id")
-    suspend fun setRender(id: Long, renderPath: String, thumbPath: String, sizeBytes: Long)
+    @Query("""UPDATE pages SET renderPath = :renderPath, thumbPath = :thumbPath, sizeBytes = :sizeBytes
+        WHERE id = :id AND revision = :expected""")
+    suspend fun setRender(id: Long, renderPath: String, thumbPath: String, sizeBytes: Long, expected: Long): Int
 
     @Query("UPDATE pages SET ocrText = :text WHERE id = :id")
     suspend fun setText(id: Long, text: String?)

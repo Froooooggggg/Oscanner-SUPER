@@ -139,9 +139,11 @@ fun DocumentRoute(
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     val idlePrefs = remember { context.getSharedPreferences("vl",0) }
     var minutes by remember { mutableStateOf(idlePrefs.getInt("minutes",5)) }
-    var local by rememberSaveable { mutableStateOf(false) }
+    var local by rememberSaveable { mutableStateOf(true) }
     var profile by remember { mutableStateOf("") }
     var localReady by remember { mutableStateOf(false) }
+    var computer by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var directRegions by rememberSaveable { mutableStateOf(false) }
     var originalInput by rememberSaveable { mutableStateOf(true) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -209,26 +211,61 @@ fun DocumentRoute(
 
     val pagerState = rememberPagerState { state.pages.size }
     var startLong by remember { mutableStateOf(false) }
-    var masking by remember { mutableStateOf(false) }
+    val stage by remember(document.id) {
+        dev.olaf.oscanner.core.data.BackgroundJobs.observe(context, document.id)
+    }.collectAsStateWithLifecycle(initialValue = "")
+    var editing by remember(document.id) { mutableStateOf<Map<Long, String?>?>(null) }
+    var discardInvalid by remember { mutableStateOf(false) }
+    var loadFailed by remember(document.id) { mutableStateOf(false) }
     val draftDir = remember(document.id) { java.io.File(context.filesDir,"docs/"+document.id+"/ignore") }
     var draft by remember(document.id) { mutableStateOf<List<dev.olaf.oscanner.core.data.IgnoreInk>?>(null) }
     LaunchedEffect(document.id) {
         draft = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { dev.olaf.oscanner.core.data.InkDraft.read(draftDir) }.getOrNull()
         }
+        loadFailed = draft == null
     }
-    val savedInk = draft.orEmpty().filter { mark -> state.pages.any { it.id == mark.page && it.renderPath == mark.render } }
     var scopeIds by rememberSaveable { mutableStateOf<LongArray?>(null) }
     val scoped = state.pages.filter { scopeIds?.contains(it.id) != false }
     val ids = scoped.map { it.id }.toSet()
-    val readyForWord = state.pages.isNotEmpty() && state.pages.all { it.originalPath.contains("/rebuild-") }
-    if (masking) IgnoreEditor(scoped,scoped.indexOf(state.pages.getOrNull(pagerState.currentPage)).coerceAtLeast(0),savedInk.filter { it.page in ids },draftDir,{ masking = false },savedInk.filter { it.page !in ids }) { ink, start ->
+    val selectedInk = draft.orEmpty().filter { it.page in ids }
+    val paths = scoped.associate { it.id to it.renderPath }
+    val validInk = selectedInk.filter { paths[it.page] == it.render }
+    val otherInk = draft.orEmpty().filterNot { it.page in ids }
+    val staleInk = selectedInk.size != validInk.size
+    val canEdit = draft != null && scoped.isNotEmpty() && paths.values.none { it == null } &&
+        stage.isEmpty() && state.busy == null
+    val canStart = canEdit && !staleInk && (if (local) localReady else computer != null)
+    val readyForWord = state.pages.isNotEmpty() && state.pages.all { it.rebuilt }
+    LaunchedEffect(paths) {
+        if (editing != null && editing != paths) {
+            editing = null
+            confirmRebuild = true
+        }
+    }
+    if (discardInvalid) AlertDialog(
+        onDismissRequest = { discardInvalid = false },
+        title = { Text(stringResource(R.string.ink_redraw)) },
+        text = { Text(stringResource(R.string.ink_discard_detail)) },
+        dismissButton = { TextButton({ discardInvalid = false }) { Text(stringResource(R.string.album_back)) } },
+        confirmButton = { TextButton({
+            discardInvalid = false
+            confirmRebuild = false
+            editing = paths
+        }, enabled = canEdit) { Text(stringResource(R.string.ink_redraw)) } }
+    )
+    if (editing == paths && canEdit) IgnoreEditor(scoped,scoped.indexOf(state.pages.getOrNull(pagerState.currentPage)).coerceAtLeast(0),validInk,draftDir,{ editing = null },otherInk) { ink, start ->
         draft = ink
-        masking = false
-        if (start) viewModel.rebuild(local, ink,ids,originalInput)
+        editing = null
+        // The user must see the destination and review the new draft before transmission.
+        if (start) confirmRebuild = true
     }
     LaunchedEffect(confirmRebuild) {
+        computer = null
         if (confirmRebuild) {
+            computer = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                viewModel.pairedComputer()
+            }
             profile = viewModel.profile()
             localReady = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { viewModel.localReady() }
         }
@@ -237,7 +274,7 @@ fun DocumentRoute(
         onDismissRequest = { confirmRebuild = false },
         title = { Text(stringResource(R.string.rebuild_all)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row {
                     androidx.compose.material3.FilterChip(local, { local = true },
                         { Text(stringResource(R.string.local_q8)) }, enabled = localReady)
@@ -249,6 +286,11 @@ fun DocumentRoute(
                     Text(stringResource(R.string.rebuild_original),style=MaterialTheme.typography.bodySmall)
                 }
                 Text(stringResource(if (local) R.string.local_detail else R.string.pc_detail))
+                if (local && localReady) Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(directRegions, { directRegions = it })
+                    Text(stringResource(R.string.direct_regions), style = MaterialTheme.typography.bodySmall)
+                }
+                if (!local) Text(computer?.first ?: stringResource(R.string.pair_pc))
                 if (local) TextButton({
                     val choices = viewModel.profiles()
                     if (choices.isNotEmpty()) {
@@ -261,14 +303,21 @@ fun DocumentRoute(
                     idlePrefs.edit().putInt("minutes",minutes).apply()
                 }) { Text(stringResource(R.string.idle_time,minutes)) }
                 if (!localReady) Text(stringResource(R.string.q8_missing))
-                if (savedInk.isNotEmpty()) Text(stringResource(R.string.ink_active))
-                if (draft == null || draft?.size != savedInk.size) Text(stringResource(R.string.ink_changed))
-                TextButton({ confirmRebuild = false; masking = true }, enabled = (!local || localReady) && scoped.isNotEmpty()) {
-                    Text(stringResource(R.string.ignore_title))
+                if (validInk.isNotEmpty()) Text(stringResource(R.string.ink_active))
+                if (loadFailed) Text(stringResource(R.string.ink_load_failed))
+                else if (staleInk) Text(stringResource(R.string.ink_changed))
+                if (stage.isNotEmpty()) Text(stage)
+                TextButton({
+                    if (staleInk) discardInvalid = true else {
+                        confirmRebuild = false
+                        editing = paths
+                    }
+                }, enabled = canEdit) {
+                    Text(stringResource(if (staleInk) R.string.ink_redraw else R.string.ignore_title))
                 }
             }
         },
-        confirmButton = { TextButton({ confirmRebuild = false; viewModel.rebuild(local, savedInk,ids,originalInput) }, enabled = (!local || localReady) && scoped.isNotEmpty() && draft?.size == savedInk.size) { Text(stringResource(R.string.rebuild_count,scoped.size)) } },
+        confirmButton = { TextButton({ confirmRebuild = false; viewModel.rebuild(local, computer, validInk, scoped.associate { it.id to it.revision }, originalInput, local && directRegions); directRegions = false }, enabled = canStart) { Text(stringResource(R.string.rebuild_count,scoped.size)) } },
         dismissButton = { TextButton({ confirmRebuild = false; onText(document.id, pagerState.currentPage) }) { Text(stringResource(R.string.pair_pc)) } },
     )
     val colors = MaterialTheme.colorScheme
@@ -313,7 +362,7 @@ fun DocumentRoute(
                     val pages = pluralStringResource(dev.olaf.oscanner.core.design.R.plurals.design_pages, document.pageCount, document.pageCount)
                     Text("$pages · $size", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
-                AlbumTools(viewModel, state.pages, pagerState.currentPage, state.busy == null, startProcessing, startLong, { startLong = false }) { scopeIds = it.toLongArray(); confirmRebuild = true }
+                AlbumTools(viewModel, state.pages, pagerState.currentPage, state.busy == null && stage.isEmpty(), startProcessing, startLong, { startLong = false }) { scopeIds = it.toLongArray(); confirmRebuild = true }
                 if (document.state != ProcessingState.Idle) {
                     StatusChip(document.state, Modifier.padding(end = 8.dp))
                 }
@@ -374,9 +423,6 @@ fun DocumentRoute(
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val stage by remember(document.id) {
-                    dev.olaf.oscanner.core.data.BackgroundJobs.observe(context,document.id)
-                }.collectAsStateWithLifecycle(initialValue = "")
                 if (stage.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     BusyLine(Busy.Rebuilding, stage)
                     if (stage != "保存中") TextButton({ dev.olaf.oscanner.core.data.BackgroundJobs.cancel(context,document.id) }) { Text("停止重建") }
@@ -422,7 +468,7 @@ fun DocumentRoute(
                 when (open) {
                     Sheet.Edit -> {
                         SheetAction(Icons.Rounded.TextSnippet,stringResource(R.string.document_text),stringResource(R.string.album_text),act {
-                            if (state.pages.getOrNull(pagerState.currentPage)?.originalPath?.contains("/rebuild-") == true)
+                            if (state.pages.getOrNull(pagerState.currentPage)?.rebuilt == true)
                                 onText(document.id,pagerState.currentPage)
                             else { scopeIds = null; confirmRebuild = true }
                         })
@@ -477,7 +523,7 @@ fun DocumentRoute(
                         }
                         SheetAction(Icons.Rounded.Slideshow, stringResource(R.string.document_share_slides), stringResource(R.string.document_share_slides_description), act(viewModel::shareSlides))
                         SheetAction(Icons.Rounded.Computer, stringResource(R.string.document_send), stringResource(R.string.document_send_description), act(viewModel::sendToComputer))
-                        SheetAction(Icons.Rounded.Portrait, stringResource(R.string.document_id_photo), stringResource(R.string.document_id_photo_description), act { idPhotoPage = pagerState.currentPage })
+                        SheetAction(Icons.Rounded.Portrait, stringResource(R.string.document_id_photo), stringResource(R.string.document_id_photo_description), act { idPhotoPage = pagerState.currentPage }, enabled = state.pages.getOrNull(pagerState.currentPage)?.edits?.redactions?.isEmpty() == true)
                         SheetSection(stringResource(R.string.document_section_export))
                         SheetAction(Icons.Rounded.SaveAlt, stringResource(R.string.download_docx), stringResource(R.string.download_desc), act { wordLauncher.launch(document.title + ".docx") }, enabled=readyForWord)
                         SheetAction(Icons.Rounded.SaveAlt, stringResource(R.string.document_save_pdf), stringResource(R.string.document_save_pdf_description), act { saveLauncher.launch("${document.title}.pdf") })
@@ -589,7 +635,7 @@ private fun PageView(page: Page, work: PageWork?, onDelete: (() -> Unit)?, modif
         java.io.File(java.io.File(page.originalPath).parentFile,"before.jpg").takeIf { it.isFile }
     }
     var compare by androidx.compose.runtime.remember(page.id) { mutableStateOf(false) }
-    val path = if (compare && before != null && page.edits.redactions.isEmpty()) before.path else page.renderPath ?: page.thumbPath ?: page.originalPath
+    val path = if (compare && before != null && page.edits.redactions.isEmpty()) before.path else page.renderPath ?: page.thumbPath
     val image by rememberPageImage(path, maxSide = 2000)
     Box(modifier, contentAlignment = Alignment.Center) {
         val shown = image
@@ -622,6 +668,12 @@ private fun PageView(page: Page, work: PageWork?, onDelete: (() -> Unit)?, modif
         // shown is the old one until then.
         val chip = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
         if (before != null && page.edits.redactions.isEmpty()) {
+            val report = androidx.compose.runtime.remember(page.id) {
+                java.io.File(before.parentFile,"repair.txt").takeIf { it.isFile }?.readText()
+            }
+            if (report != null) androidx.compose.material3.Surface(
+                modifier = Modifier.align(Alignment.TopCenter), shape = MaterialTheme.shapes.small
+            ) { Text(report,Modifier.padding(6.dp),style=MaterialTheme.typography.labelMedium) }
             androidx.compose.material3.FilledTonalButton({ compare = !compare },Modifier.align(Alignment.BottomStart)) {
                 Text(stringResource(if (compare) R.string.after_repair else R.string.before_repair))
             }

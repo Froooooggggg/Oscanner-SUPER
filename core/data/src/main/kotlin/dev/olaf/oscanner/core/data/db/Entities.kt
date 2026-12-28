@@ -44,6 +44,7 @@ data class DocumentEntity(
      * names documents any more; kept so the schema stays as it is. Added in schema 3.
      */
     @ColumnInfo(defaultValue = "0") val autoTitle: Boolean = false,
+    val sourceJob: String? = null,
 )
 
 /**
@@ -76,6 +77,8 @@ data class PageEntity(
     val ocrText: String? = null,
     /** Marked as answered wrong (a test paper's question), to practise again. */
     @ColumnInfo(defaultValue = "0") val wrong: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val revision: Long = 0,
+    @ColumnInfo(defaultValue = "0") val rebuilt: Boolean = false,
 )
 
 /** Full-text index over recognized page text (filled in Phase 2). */

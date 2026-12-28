@@ -254,7 +254,7 @@
     <string name="document_send_qr">The same address as a QR code</string>
     <string name="document_send_waiting">Waiting for the computer…</string>
     <string name="document_send_sent">Downloaded by %1$s</string>
-    <string name="document_send_privacy">Anyone on this Wi-Fi who has the address can download the PDF while this stays open. Closing it stops sharing.</string>
+    <string name="document_send_privacy">This HTTP link is not encrypted. Anyone on this network with the link can download the PDF until you close this screen. Use secure transfer for sensitive files.</string>
     <string name="document_send_no_wifi">This phone isn\'t on a Wi-Fi network. Connect it to the same Wi-Fi as the computer, or turn on its hotspot and connect the computer to that.</string>
     <string name="document_send_stopped">Sharing stopped after 15 minutes. Close this and send it again if you still need it.</string>
     <string name="document_send_retry">Try again</string>
@@ -272,7 +272,7 @@
     <string name="pair_pc">Local OCR / Pair PC</string>
     <string name="download_docx">Save Word</string>
     <string name="download_desc">Editable document with all pages</string>
-    <string name="ink_changed">Check masks before rebuilding. Page versions may have changed.</string>
+    <string name="ink_changed">Selected pages changed. Review or redraw outdated masks before continuing.</string>
     <string name="ink_active">Saved masks will be used.</string>
     <string name="word_tip">For many pages, rebuild first and edit in Word.</string>
     <string name="eraser_active">Eraser</string>
@@ -298,7 +298,15 @@
     <string name="idle_time">Unload after %1$d idle minutes · Tap to change</string>
     <string name="vl_profile">Vision / text · %1$s · Tap to switch</string>
     <string name="album_repair">AI repair · Flatten locally and save a copy</string>
-    <string name="rebuild_original">Repair originals locally before OCR. Split spreads after repair. Masked pages keep their masks.</string>
+    <string name="rebuild_original">Process originals locally. Margins may extend beyond the crop. Pages with masks or redactions use the processed image.</string>
     <string name="before_repair">Before</string>
     <string name="after_repair">After</string>
+    <string name="smart_flatten">AI smart repair</string>
+    <string name="force_flatten">Stronger flattening with straight-page protection</string>
+    <string name="ink_redraw">Redraw changed areas</string>
+    <string name="ink_discard_detail">The selected pages changed. Redraw the affected strokes. Saving replaces outdated strokes on these pages only.</string>
+    <string name="ink_load_failed">Cannot load saved strokes. Reopen the document before rebuilding.</string>
+    <string name="ink_review">Save and review</string>
+    <string name="redact_not_saved">Could not confirm the redaction. Reopen this page and verify before sharing.</string>
+    <string name="direct_regions">Start with regions (experimental). Skip full-page OCR on selected pages that hit the output limit. Other pages may take longer. Check text at the split.</string>
 </resources>

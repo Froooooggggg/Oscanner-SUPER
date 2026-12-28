@@ -7,7 +7,6 @@ import android.util.Base64
 import android.os.SystemClock
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.UUID
 import org.json.JSONObject
 
 internal data class Illustration(val jpeg: String, val table: Boolean, val fraction: Float, val chars: Float?,
@@ -61,7 +60,8 @@ private fun extract(context: Context, image: Bitmap, target: File, split: (Float
 }
 
 // Transfer one masked page through private storage, keeping Binder messages small.
-internal suspend fun localRebuild(context: Context, image: Bitmap, output: ByteArrayOutputStream, profile: String?): JSONObject {
+internal suspend fun localRebuild(context: Context, image: Bitmap, output: ByteArrayOutputStream, profile: String?, trace: OcrTrace, directRegions: Boolean): JSONObject {
+    trace.event("extract_layout")
     val input = File.createTempFile("masked-vl-", ".jpg", context.cacheDir)
     val pictures: List<Illustration>
     var split: Float? = null
@@ -69,9 +69,9 @@ internal suspend fun localRebuild(context: Context, image: Bitmap, output: ByteA
         pictures = extract(context,image,input) { split = it }
         image.recycle()
         if (input.length() == 0L) return localLayout(context, "", output, pictures, split)
-        val trace = OcrTrace(context, UUID.randomUUID(), OcrEngine.Vision)
+        trace.event("layout_ready figures=${pictures.size} split=${split != null}")
         runVision(context, 0, OcrEngine.Vision, null, SystemClock.elapsedRealtime(), trace,
-            { stage, tokens, cpu -> trace.sample(stage, cpu, tokens) }, input.name, profile)
+            { stage, tokens, cpu -> trace.sample(stage, cpu, tokens) }, input.name, profile, directRegions)
     } finally { input.delete() }
     val lines = mutableListOf<String>()
     for (line in text.lines()) {
@@ -80,5 +80,6 @@ internal suspend fun localRebuild(context: Context, image: Bitmap, output: ByteA
         if (key.length >= 5 && lines.lastOrNull()?.filterNot { it.isWhitespace() } == key) continue
         lines.add(line)
     }
-    return localLayout(context, lines.joinToString("\n"), output, pictures, split)
+    trace.event("typesetting")
+    return localLayout(context, lines.joinToString("\n"), output, pictures, split).also { trace.event("page_ready") }
 }

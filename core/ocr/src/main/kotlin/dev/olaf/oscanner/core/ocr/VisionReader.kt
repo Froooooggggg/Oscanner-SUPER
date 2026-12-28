@@ -13,14 +13,46 @@ class VisionReader(
     private val pack: VisionPack,
     private val job: Job? = null,
     private val step: (Int) -> Unit = {},
+    private val diagnostics: (String) -> Unit = {},
+    private val preferNpu: Boolean = false,
 ) : PageReader {
+    private external fun unloadHexagon()
+    private external fun recognizeHexagon(path: String, pixels: ByteArray, width: Int, height: Int): ByteArray
     private external fun unload()
+    fun placement(vision: Int, language: Int) {
+        diagnostics("HTP0 scheduled_matmul vision=$vision language=$language")
+    }
+
+    private fun infer(rgb: ByteArray, width: Int, height: Int): ByteArray {
+        val path = pack.directory.path
+        return runVisionBackend(preferNpu, { hexagonLoaded }, diagnostics, {
+            if (!usingHexagon) unload()
+            usingHexagon = true
+            recognizeHexagon(path, rgb, width, height).also { job?.ensureActive() }
+        }, {
+            job?.ensureActive()
+            if (usingHexagon) {
+                unloadHexagon()
+                usingHexagon = false
+            }
+            diagnostics("backend=CPU kernel=$backend")
+            recognize(path, rgb, width, height)
+        })
+    }
+
     private external fun recognize(path: String, pixels: ByteArray, width: Int, height: Int): ByteArray
     private var progress: (Float) -> Unit = {}
+    private var outputBudget = 1
+
+    fun budget(capacity: Int, input: Int, output: Int) {
+        outputBudget = output.coerceAtLeast(1)
+        diagnostics("context=$capacity inputTokens=$input outputBudget=$output")
+    }
+
     fun active(tokens: Int): Boolean {
         if (job?.isActive == false) return false
         step(tokens)
-        if (tokens >= 0) progress(0.4f + 0.59f * tokens / 2048f)
+        if (tokens >= 0) progress(0.4f + 0.59f * tokens / outputBudget)
         return job?.isActive != false
     }
 
@@ -34,6 +66,8 @@ class VisionReader(
         } else minOf(1.0, 1400.0 / maxOf(image.width, image.height))
         val width = (image.width * scale).roundToInt().coerceAtLeast(1)
         val height = (image.height * scale).roundToInt().coerceAtLeast(1)
+        diagnostics("VL profile=${pack.active} threads=4 requested=${if (preferNpu) "Hexagon" else "CPU"} " +
+            "input=${image.width}x${image.height} resized=${width}x$height")
         val small = Bitmap.createScaledBitmap(image, width, height, true)
         val pixels = IntArray(width * height)
         small.getPixels(pixels, 0, width, 0, 0, width, height)
@@ -51,13 +85,14 @@ class VisionReader(
             pending?.cancel(false)
             val generation = ++epoch
             try {
-                recognize(pack.directory.path, rgb, width, height).decodeToString().trim()
+                infer(rgb, width, height).decodeToString().trim()
             } finally {
                 val release = VisionReader(pack)
                 pending = timer.schedule({
                     synchronized(lock) {
                         if (generation == epoch) {
-                            release.unload()
+                            if (usingHexagon) release.unloadHexagon() else release.unload()
+                            usingHexagon = false
                             android.util.Log.i("ScannerRebuild", "Idle VL weights released")
                         }
                     }
@@ -103,6 +138,10 @@ class VisionReader(
         private val timer = java.util.concurrent.ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
         private var pending: java.util.concurrent.ScheduledFuture<*>? = null
         private var epoch = 0L
+        private var usingHexagon = false
+        private val hexagonLoaded by lazy {
+            hasFastArm() && runCatching { System.loadLibrary("scanner_vl_htp") }.isSuccess
+        }
         private fun hasFastArm(): Boolean = runCatching {
             android.os.Build.SUPPORTED_ABIS.first() == "arm64-v8a" &&
                 java.io.File("/proc/cpuinfo").useLines { lines ->
@@ -132,4 +171,41 @@ class VisionReader(
         }
         val supported get() = backend != null
     }
+}
+
+/** Do not retry cancellation, output exhaustion or repetition as an accelerator failure. */
+internal inline fun runVisionBackend(
+    preferNpu: Boolean,
+    available: () -> Boolean,
+    log: (String) -> Unit,
+    hexagon: () -> ByteArray,
+    cpu: () -> ByteArray,
+): ByteArray {
+    if (!preferNpu) return cpu()
+    if (!available()) {
+        log("fallback_cpu reason=hexagon_library_unavailable")
+        return cpu()
+    }
+    val result = try {
+        hexagon()
+    } catch (cancelled: java.util.concurrent.CancellationException) {
+        throw cancelled
+    } catch (failure: IllegalStateException) {
+        if (failure.message?.startsWith("Incomplete page:") == true) throw failure
+        // Never write native exception text or model paths to the exportable log.
+        val reason = when (failure.message) {
+            "HTP0 unavailable" -> "device_unavailable"
+            "No HTP matrix operations" -> "no_htp_matmul"
+            "PaddleOCR-VL initialization failed" -> "init_failed"
+            else -> "inference_failed"
+        }
+        log("fallback_cpu reason=$reason")
+        return cpu()
+    }
+    if (result.isEmpty()) {
+        log("fallback_cpu reason=empty_result")
+        return cpu()
+    }
+    log("backend=Hexagon mixed_CPU_allowed")
+    return result
 }

@@ -109,4 +109,14 @@
     <string name="pack_fail">Check pack version, file integrity and free space.</string>
     <string name="pack_active">Active (vision / text) · %1$s</string>
     <string name="pack_switch">Use %1$s</string>
+    <string name="log_capture">Application logs</string>
+    <string name="log_about">View and share the last 10 OCR, repair and rebuild runs</string>
+    <string name="log_empty">Run OCR, repair or rebuild to see a log here.</string>
+    <string name="log_back">Back</string>
+    <string name="log_share">Share log</string>
+    <string name="log_error">Could not read or share this log</string>
+    <string name="log_hint">Live updates. CPU numbers indicate the last sampled core per thread. Frequencies are in MHz. ? means unavailable. Includes device and performance data, without images or recognized text.</string>
+    <string name="vl_cpu">Local vision · CPU</string>
+    <string name="vl_npu">Local vision · Prefer NPU</string>
+    <string name="vl_device_help">Starting with the next page, prefer Qualcomm Hexagon for vision OCR and local AI rebuild (experimental). Falls back to CPU if unavailable. See run logs for details.</string>
 </resources>

@@ -1,4 +1,4 @@
-<p>Oscanner turns paper into clean, shareable PDFs and pictures, entirely on your phone.</p>
+<p>OscannerSUPER scans documents and creates PDFs and images on your phone.</p>
 
 <p><b>Scan</b></p>
 <ul>
@@ -29,4 +29,4 @@
 <li>Lock the app with your fingerprint, face or screen lock</li>
 </ul>
 
-<p><b>Private by design</b>: no account, no ads, no tracking and no watermark of its own. Scans never leave your phone unless you share them. The only network use is downloading a text-reading or translation language you ask for.</p>
+<p><b>Privacy</b> Scanning and local processing work offline once the required models are installed. Optional language and model downloads use the network. Paired PC recognition or reconstruction sends selected pages to your computer over HTTPS. Temporary Wi-Fi PDF sharing uses unencrypted HTTP. Only share links on a trusted network. Exporting, printing or sharing gives a copy to the destination you choose. Redaction does not erase originals or previously exported copies.</p>

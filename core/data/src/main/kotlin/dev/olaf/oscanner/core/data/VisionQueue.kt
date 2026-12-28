@@ -97,7 +97,7 @@ class VisionQueue internal constructor(private val context: Context, private val
     }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     private fun fingerprint(page: PageEntity): String {
-        val input = JSONArray().put(page.id).put(page.editsJson).put(page.ocrText).toString()
+        val input = JSONArray().put(page.id).put(page.revision).put(page.editsJson).put(page.ocrText).toString()
         return MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
@@ -154,7 +154,7 @@ class VisionWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val page = inputData.getLong("page", -1)
         val engine = OcrEngine.entries.firstOrNull { it.name == inputData.getString("engine") } ?: return Result.failure()
         val trace = OcrTrace(applicationContext, id, engine)
-        trace.event("worker")
+        trace.event("worker attempt=$runAttemptCount profile=" + inputData.getString("profile").orEmpty())
         if (inputData.getInt("version", 0) != 18 || page < 0 ||
             (engine == OcrEngine.Vision && !VisionPack(applicationContext).installed)
         ) {

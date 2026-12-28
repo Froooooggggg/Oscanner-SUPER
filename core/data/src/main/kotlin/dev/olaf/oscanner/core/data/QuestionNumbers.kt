@@ -13,7 +13,7 @@ internal object QuestionNumbers {
         val sorted = words.sortedBy { it.top }
         val hits = sorted.mapNotNull { word ->
             if (word.left > 0.36f) return@mapNotNull null
-            val raw = prefix.find(word.text.trim())?.groupValues?.get(1) ?: return@mapNotNull null
+            val raw = prefix.find(Questions.clean(word.text))?.groupValues?.get(1) ?: return@mapNotNull null
             val n = raw.replace('B', '8').replace('S', '5').replace('I', '1').replace('l', '1').toIntOrNull()
                 ?: return@mapNotNull null
             if (n == 0) return@mapNotNull null

@@ -249,7 +249,7 @@
     <string name="document_send_qr">下载地址二维码</string>
     <string name="document_send_waiting">等待电脑连接…</string>
     <string name="document_send_sent">%1$s 已下载</string>
-    <string name="document_send_privacy">此界面打开期间，同一网络中知道地址的人都能下载 PDF。关闭即可停止分享。</string>
+    <string name="document_send_privacy">这是未加密的 HTTP 链接。同一网络内知道地址的人在此窗口打开时可以下载 PDF。敏感文档请改用安全传输，关闭本页可停止下载。</string>
     <string name="document_send_no_wifi">请将手机和电脑连接至同一无线网络，或让电脑连接手机热点。</string>
     <string name="document_send_stopped">分享已满 15 分钟，请关闭后重新分享。</string>
     <string name="document_send_retry">重试</string>
@@ -267,7 +267,7 @@
     <string name="pair_pc">本机 OCR / 电脑配对</string>
     <string name="download_docx">保存 Word</string>
     <string name="download_desc">包含全部页面的可编辑文档</string>
-    <string name="ink_changed">请检查涂抹，页面版本可能发生了变化。</string>
+    <string name="ink_changed">选中页已变化，原涂抹位置可能失效。请先核对或重画。</string>
     <string name="ink_active">本次会使用已保存的涂抹。</string>
     <string name="word_tip">如果想要处理的页数较多，可以直接重建后在word文档内直接编辑</string>
     <string name="eraser_active">橡皮中</string>
@@ -293,7 +293,15 @@
     <string name="idle_time">模型闲置 %1$d 分钟后释放 · 点击切换</string>
     <string name="vl_profile">视觉 / 正文 · %1$s · 点击切换</string>
     <string name="album_repair">AI 修复 · 本机展平并另存图片</string>
-    <string name="rebuild_original">先在本机修复原图，再识别。书籍整张展平后分页，已涂抹页沿用遮挡图。</string>
+    <string name="rebuild_original">本机先处理原图，可能包含选区外边缘。已涂抹或遮挡的页面使用处理图。</string>
     <string name="before_repair">处理前</string>
     <string name="after_repair">处理后</string>
+    <string name="smart_flatten">AI 智能修复</string>
+    <string name="force_flatten">增强展平（保护直页）</string>
+    <string name="ink_redraw">重画失效区域</string>
+    <string name="ink_discard_detail">选中页的画面已变化。继续后请重新涂抹，保存会替换失效的笔画，其他页保持不变。</string>
+    <string name="ink_load_failed">无法读取已有涂抹。请重新打开文档，读取成功前不能重建。</string>
+    <string name="ink_review">保存并核对</string>
+    <string name="redact_not_saved">未能确认遮挡已保存。请重新打开本页核对，在确认前不要分享。</string>
+    <string name="direct_regions">直接分区（实验） · 所选页跳过整页识别。适用于整页超限的长文，普通页可能更慢，分界处需校对。</string>
 </resources>

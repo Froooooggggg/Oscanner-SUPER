@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Translate
@@ -149,6 +150,11 @@ fun SettingsScreen(
     val statusBar = WindowInsets.statusBars.asPaddingValues()
     val navBar = WindowInsets.navigationBars.asPaddingValues()
     val colors = MaterialTheme.colorScheme
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val vl = remember(context) { context.getSharedPreferences("vl", 0) }
+    var npu by remember(vl) { mutableStateOf(vl.getBoolean("hexagon", false)) }
+    var logs by rememberSaveable { mutableStateOf(false) }
+    if (logs) LogViewer { logs = false }
 
     Box(
         Modifier
@@ -364,8 +370,27 @@ fun SettingsScreen(
                 )
             }
 
+            item(key = "developer") { SectionLabel(stringResource(R.string.settings_developer)) }
+            item(key = "vision_device") {
+                SwitchCard(
+                    title = stringResource(if (npu) R.string.vl_npu else R.string.vl_cpu),
+                    description = stringResource(R.string.vl_device_help),
+                    checked = npu,
+                    onCheckedChange = {
+                        vl.edit().putBoolean("hexagon", it).apply()
+                        npu = it
+                    },
+                )
+            }
+            item(key = "run_logs") {
+                SheetAction(
+                    icon = Icons.Rounded.ReceiptLong,
+                    title = stringResource(R.string.log_capture),
+                    description = stringResource(R.string.log_about),
+                    onClick = { logs = true },
+                )
+            }
             if (showDeveloperTools) {
-                item(key = "developer") { SectionLabel(stringResource(R.string.settings_developer)) }
                 item(key = "fill") {
                     SheetAction(
                         icon = Icons.Rounded.LibraryAdd,

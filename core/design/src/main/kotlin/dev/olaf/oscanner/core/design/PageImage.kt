@@ -58,6 +58,10 @@ object PageImages {
 /** A page image for Compose, loaded off the main thread. Null while loading or if missing. */
 @Composable
 fun rememberPageImage(path: String?, maxSide: Int): State<ImageBitmap?> =
-    produceState(initialValue = path?.let { PageImages.cached(it, maxSide)?.asImageBitmap() }, path, maxSide) {
-        value = path?.let { p -> withContext(Dispatchers.IO) { runCatching { PageImages.load(p, maxSide) }.getOrNull() }?.asImageBitmap() }
+    androidx.compose.runtime.key(path, maxSide) {
+        produceState(initialValue = path?.let { PageImages.cached(it, maxSide)?.asImageBitmap() }) {
+            value = path?.let { p ->
+                withContext(Dispatchers.IO) { runCatching { PageImages.load(p, maxSide) }.getOrNull() }?.asImageBitmap()
+            }
+        }
     }

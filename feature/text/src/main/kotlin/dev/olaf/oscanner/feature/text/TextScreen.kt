@@ -244,7 +244,7 @@ fun TextRoute(viewModel: TextViewModel, startPage: Int, onBack: () -> Unit) {
 
     if (exporting) {
         ExportSheet(
-            wordEnabled = pages.all { it.originalPath.contains("/rebuild-") },
+            wordEnabled = pages.all { it.rebuilt },
             onSaveWord = {
                 exporting = false
                 saveWord.launch((state.document?.title ?: "Scan") + ".docx")

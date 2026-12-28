@@ -4,7 +4,8 @@ import {locate,matchQuestions,splitPage} from './layout.mjs'
 import http from 'node:http'
 import https from 'node:https'
 import fs from 'node:fs'
-import {randomBytes,timingSafeEqual,X509Certificate} from 'node:crypto'
+import {openPairing} from './pairing.mjs'
+import {timingSafeEqual} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {isIPv4} from 'node:net'
 import {fileURLToPath} from 'node:url'
@@ -15,16 +16,7 @@ if(!isIPv4(host)|| !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) t
 const dir=process.env.OSCANNER_STATE ? process.env.OSCANNER_STATE + "/" : fileURLToPath(new URL('../private/pc/',import.meta.url))
 fs.mkdirSync(dir,{recursive:true})
 const keytool=process.env.JAVA_HOME+'/bin/keytool.exe'
-const secret=()=>randomBytes(24).toString('hex')
-if(!fs.existsSync(dir+'pass')) fs.writeFileSync(dir+'pass',secret())
-const passphrase=fs.readFileSync(dir+'pass','utf8')
-const key=['-keystore',dir+'service.p12','-storetype','PKCS12','-storepass:file',dir+'pass','-alias','oscanner']
-if(!fs.existsSync(dir+'service.p12')) execFileSync(keytool,['-genkeypair',...key,'-keyalg','RSA','-keysize','3072','-validity','730','-dname','CN=Oscanner'])
-const cert=new X509Certificate(execFileSync(keytool,['-exportcert',...key]))
-const pin=cert.fingerprint256.replaceAll(':','').toLowerCase()
-if(!fs.existsSync(dir+'token')) fs.writeFileSync(dir+'token',secret())
-const token=fs.readFileSync(dir+'token','utf8')
-const pairing=[host,pin,token].join('/')
+const pairing=openPairing(dir,keytool,host)
 const state={host,model,clean:false,busy:false,done:0,result:'等待手机连接',seconds:0,online:false}
 async function refresh(){
   try { state.online=await ready() } catch { state.online=false }
@@ -35,9 +27,9 @@ function reply(res,status,data){
   res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'})
   res.end(JSON.stringify(data))
 }
-const server=https.createServer({pfx:fs.readFileSync(dir+'service.p12'),passphrase,minVersion:'TLSv1.2'},async(req,res)=>{
+const server=https.createServer(pairing.tls,async(req,res)=>{
   const auth=Buffer.from(req.headers.authorization||'')
-  const expected=Buffer.from('Bearer '+token)
+  const expected=Buffer.from('Bearer '+pairing.token)
   if(auth.length!==expected.length||!timingSafeEqual(auth,expected)) return reply(res,401,{})
   if(req.method==='GET'&&req.url==='/health') return reply(res,200,{online:state.online,model:state.model})
   if(req.method!=='POST'||!['/ocr','/rebuild'].includes(req.url)||req.headers['content-type']!=='image/jpeg') return reply(res,400,{})
@@ -115,7 +107,12 @@ http.createServer((req,res)=>{
       state.clean=req.url==='/clean/on'
       return reply(res,200,{clean:state.clean})
     }
-    if(req.url==='/pair') return reply(res,200,{pairing})
+    if(req.url==='/pair') return reply(res,200,{pairing:pairing.code})
+    if(req.url==='/pair/reset'){
+      if(state.busy) return reply(res,409,{})
+      try { pairing.revoke() } catch { return reply(res,500,{}) }
+      return reply(res,200,{})
+    }
   }
   reply(res,400,{})
-}).listen(17861,'127.0.0.1',()=>fs.writeFileSync(dir+'pairing',pairing))
+}).listen(17861,'127.0.0.1')

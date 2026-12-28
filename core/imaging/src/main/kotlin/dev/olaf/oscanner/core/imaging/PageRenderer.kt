@@ -357,7 +357,7 @@ object PageRenderer {
 
     fun saveJpeg(bitmap: Bitmap, file: File, quality: Int = 88) {
         file.parentFile?.mkdirs()
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+        file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it)) }
     }
 
     fun saveThumbnail(render: Bitmap, file: File) {
@@ -366,7 +366,7 @@ object PageRenderer {
         @Suppress("DEPRECATION")
         val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
         file.parentFile?.mkdirs()
-        file.outputStream().use { thumb.compress(format, 82, it) }
+        file.outputStream().use { check(thumb.compress(format, 82, it)) }
         if (thumb != render) thumb.recycle()
     }
 

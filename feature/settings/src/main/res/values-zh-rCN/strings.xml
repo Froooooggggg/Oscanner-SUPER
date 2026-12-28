@@ -109,4 +109,14 @@
     <string name="pack_fail">导入失败。请检查模型包版本、文件完整性和可用空间。</string>
     <string name="pack_active">当前（视觉 / 正文）　%1$s</string>
     <string name="pack_switch">切换到 %1$s</string>
+    <string name="log_capture">日志抓取</string>
+    <string name="log_about">查看最近 10 次识别、修复和重建任务，可分享单次运行记录</string>
+    <string name="log_empty">还没有记录。运行一次识别、修复或重建后再来查看。</string>
+    <string name="log_back">返回</string>
+    <string name="log_share">分享日志</string>
+    <string name="log_error">日志暂时无法读取或分享</string>
+    <string name="log_hint">自动刷新 · CPU 编号是采样时线程最近运行的核心，? 表示无数据。频率单位 MHz。日志含机型和性能数据，不含图片和识别正文。</string>
+    <string name="vl_cpu">本机视觉推理 · CPU</string>
+    <string name="vl_npu">本机视觉推理 · 优先 NPU</string>
+    <string name="vl_device_help">开启后从下一页起，视觉识别和本机 AI 重建优先使用高通 Hexagon（实验性）。不可用时回退 CPU，实际执行情况见运行日志。</string>
 </resources>

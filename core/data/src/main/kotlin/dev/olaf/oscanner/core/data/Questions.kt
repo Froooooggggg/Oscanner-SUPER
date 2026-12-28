@@ -277,7 +277,7 @@ object Questions {
 
     private fun text(line: List<PdfWord>) = line.joinToString(" ") { clean(it.text) }.trim()
 
-    private fun clean(text: String) = text.replace(invisible, "").trim()
+    internal fun clean(text: String) = text.replace(invisible, "").trim()
 
     /** Words sharing a line, top to bottom, each line left to right. */
     private fun lines(words: List<PdfWord>): List<List<PdfWord>> {
@@ -306,7 +306,7 @@ object Questions {
     private val laterPart = Regex("""^\d{1,2}[.)]?\(?[b-h]\)?""")
     private val marks = Regex("""^[\[(]\d{1,2}[\])]$""")
     private val dots = Regex("""^[.…_—-]+$""")
-    private val invisible = Regex("[​‌‍﻿]")
+    private val invisible = Regex("[\u200B\u200C\u200D\uFEFF]")
     private val digits = Regex("""\d+""")
     private val folio = Regex("""^([^\p{L}\p{N}]*\d{1,3}[^\p{L}\p{N}]*|page \d+( of \d+)?|.*\[?turn over\]?)$""", RegexOption.IGNORE_CASE)
     private val blankPage = Regex("""blank page|intentionally (been )?left blank|this page is (intentionally )?(left )?blank""", RegexOption.IGNORE_CASE)

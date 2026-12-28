@@ -110,6 +110,15 @@ class TextReader(
     }
 
     /** Forgets what was read on a page, e.g. after it was re-cropped, so it's read again. */
+    suspend fun discardStale(old: PageEntity) {
+        vision.cancel(old.id)
+        vision.discard(old.id)
+        db.withTransaction {
+            val current = db.pages().get(old.id) ?: return@withTransaction
+            if (current.ocrText == null) withContext(Dispatchers.IO) { ocrFile(current).delete() }
+        }
+    }
+
     suspend fun forget(pageId: Long) {
         val page = db.pages().get(pageId) ?: return
         vision.cancel(pageId)
@@ -124,7 +133,9 @@ class TextReader(
         engine: OcrEngine,
         pcPin: String? = null,
         profile: String? = null,
+        preferNpu: Boolean = context.getSharedPreferences("vl", 0).getBoolean("hexagon", false),
         visionStep: (Int) -> Unit = {},
+        diagnostics: (String) -> Unit = {},
         progress: (Float) -> Unit,
     ): OcrPreview =
         withContext(Dispatchers.Default) {
@@ -133,7 +144,7 @@ class TextReader(
             val reader = when (engine) {
                 OcrEngine.Bilingual -> PaddleReader(context, bilingual = true)
                 OcrEngine.English -> PaddleReader(context)
-                OcrEngine.Vision -> VisionReader(VisionPack(context, profile), job, visionStep)
+                OcrEngine.Vision -> VisionReader(VisionPack(context, profile), job, visionStep, diagnostics, preferNpu)
                 OcrEngine.Pc -> dev.olaf.oscanner.core.ocr.PcReader(
                     dev.olaf.oscanner.core.ocr.PcPair.load(context).also { check(it.pin == pcPin) },
                 )
@@ -153,7 +164,7 @@ class TextReader(
     suspend fun applyPreview(preview: OcrPreview): Boolean = db.withTransaction {
         val old = preview.page
         val current = db.pages().get(old.id) ?: return@withTransaction false
-        if (current.editsJson != old.editsJson || current.ocrText != old.ocrText ||
+        if (current.revision != old.revision || current.editsJson != old.editsJson || current.ocrText != old.ocrText ||
             current.originalPath != old.originalPath
         ) return@withTransaction false
         keep(current, preview.result)
@@ -180,7 +191,7 @@ class TextReader(
                     for ((index, page) in pages.withIndex()) {
                         // A page deleted or re-cropped meanwhile is skipped; it'll be queued again.
                         val current = db.pages().get(page.id) ?: continue
-                        if (current.editsJson != page.editsJson) continue
+                        if (current.revision != page.revision || current.editsJson != page.editsJson) continue
                         val onPage = { f: Float -> report(documentId, ReadProgress(index, pages.size, (index + f) / pages.size)) }
                         onPage(0f)
                         val result = runCatching { read(recognizer, page, onPage) }
@@ -202,7 +213,7 @@ class TextReader(
      * Keeps [result] as what's on [page]: its words and boxes beside the original, its text in
      * the database. Also for text that came with the page, such as an imported PDF's own.
      */
-    suspend fun keep(page: PageEntity, result: OcrResult) {
+    private suspend fun keep(page: PageEntity, result: OcrResult) {
         withContext(Dispatchers.IO) { writeOcr(ocrFile(page), result) }
         // Text in two columns reads down each column, not across both.
         val words = result.words.map { PdfWord(it.text, it.left, it.top, it.right, it.bottom) }
@@ -231,7 +242,7 @@ class TextReader(
 
     /** Words with boxes for a page's PDF text layer; empty if it hasn't been read. */
     fun words(page: PageEntity): List<PdfWord> =
-        runCatching { readWords(ocrFile(page)) }.getOrDefault(emptyList())
+        if (page.ocrText == null) emptyList() else runCatching { readWords(ocrFile(page)) }.getOrDefault(emptyList())
 
     /**
      * PP-OCR for English and Simplified Chinese, Tesseract for

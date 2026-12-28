@@ -12,9 +12,18 @@ data class IgnoreInk(val page: Long, val render: String, val diameter: Float, va
 object InkDraft {
     fun read(dir: File) = if (File(dir,"ink").exists()) IgnoreMask.load(dir) else emptyList()
     fun write(dir: File, strokes: List<IgnoreInk>) {
-        val temp = File(dir,"pending")
-        IgnoreMask.save(temp,strokes)
-        check(File(temp,"ink").renameTo(File(dir,"ink")))
+        dir.mkdirs()
+        val temp = java.nio.file.Files.createTempDirectory(dir.toPath(), "pending-").toFile()
+        try {
+            IgnoreMask.save(temp, strokes)
+            java.nio.file.Files.move(
+                File(temp, "ink").toPath(), File(dir, "ink").toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            )
+        } finally {
+            File(temp, "ink").delete()
+            temp.delete()
+        }
     }
 }
 
@@ -33,9 +42,25 @@ internal object IgnoreMask {
         }
     }
 
-    fun load(dir: File) = java.io.DataInputStream(File(dir,"ink").inputStream().buffered()).use { input ->
-        List(input.readInt()) {
-            IgnoreInk(input.readLong(),input.readUTF(),input.readFloat(),FloatArray(input.readInt()) { input.readFloat() })
+    fun load(dir: File): List<IgnoreInk> {
+        val file = File(dir, "ink")
+        val length = file.length()
+        return java.io.DataInputStream(file.inputStream().buffered()).use { input ->
+            val count = input.readInt()
+            // Each record has a page, UTF length, diameter, point count and at least one (x,y).
+            require(count >= 0 && count <= (length - 4) / 26)
+            val strokes = List(count) {
+                val page = input.readLong()
+                val render = input.readUTF()
+                val diameter = input.readFloat()
+                val size = input.readInt()
+                require(page > 0 && render.isNotBlank() && diameter != 0f && diameter in -1f..1f)
+                require(size >= 2 && size % 2 == 0 && size <= length / 4)
+                val points = FloatArray(size) { input.readFloat().also { require(it in 0f..1f) } }
+                IgnoreInk(page, render, diameter, points)
+            }
+            require(input.read() == -1)
+            strokes
         }
     }
 

@@ -58,4 +58,5 @@
     <string name="formula_show">显示公式</string>
     <string name="ocr_q8">PaddleOCR-VL 1.8 · 本机</string>
     <string name="vl_profile">视觉 / 正文 · %1$s · 点击切换</string>
+    <string name="pc_forget">清除本机配对记录</string>
 </resources>

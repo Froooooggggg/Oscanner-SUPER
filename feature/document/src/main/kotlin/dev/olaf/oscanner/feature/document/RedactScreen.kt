@@ -89,6 +89,12 @@ fun RedactRoute(viewModel: RedactViewModel, onDone: () -> Unit) {
     var finding by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
 
+    if (state.saveFailed) androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.document_redact)) },
+        text = { Text(stringResource(R.string.redact_not_saved)) },
+        confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.album_back)) } },
+    )
     LaunchedEffect(state.saved) { if (state.saved) onDone() }
     val leave = { if (state.changed) confirmDiscard = true else onDone() }
     BackHandler { leave() }

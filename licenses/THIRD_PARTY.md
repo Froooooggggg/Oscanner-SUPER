@@ -28,6 +28,14 @@ the Apache License 2.0 text is in `licenses/Apache-2.0.txt`, the Mozilla Public 
 | AndroidX (Compose, CameraX, Room, DataStore, WorkManager, Biometric, Navigation, Lifecycle, Fragment, ExifInterface, WebKit) | App framework | Apache-2.0 |
 | Kotlin standard library and kotlinx.coroutines | Language runtime | Apache-2.0 |
 
+
+## Additional Android notices
+
+This software is based in part on the work of the Independent JPEG Group.
+The Android distribution includes ONNX Runtime 1.22.0 (ONNXRuntime-MIT.txt and ONNXRuntime-ThirdPartyNotices.txt).
+Leptonica.txt, IJG-README.txt and libpng-LICENSE.txt are from the native dependency sources in Tesseract4Android
+at 15c534717b1cb58261b58d4e4c1200c7f81f668c. See SymSpell-MIT.txt for the SymSpell copyright and permission notice.
+
 ## Pictures
 
 The welcome tour's old-photo tile (`app/src/main/res/drawable-nodpi/welcome_photo_*.webp`) and the
@@ -55,5 +63,20 @@ The Windows bundle includes Node.js (see Node-LICENSE.txt in bundle), llama.cpp 
 ## On-device page restoration
 
 PaddlePaddle UVDoc ONNX (Apache-2.0), Copyright PaddlePaddle contributors.
-Unmodified inference.onnx renamed to uvdoc.onnx. https://huggingface.co/PaddlePaddle/UVDoc_onnx/tree/3bcf535371727d11e783101f79a504c68848aae3
+Modified inference.onnx to output coordinates before resampling (onnx 1.18.0 utils.extract_model, input image, output p2o.pd_op.add.41.0). Bundled SHA-256 fa1459d9b7f7695f0e02d29cb4fe6cd498e9ed6d13bc3b4842d9e9cd18906435. Original: https://huggingface.co/PaddlePaddle/UVDoc_onnx/tree/3bcf535371727d11e783101f79a504c68848aae3
 SHA-256 54cab30dc2cf347b4f3d6971c833b1c3d84f5ef17280f1f6d15796bff20e63d6. See Apache-2.0.txt.
+
+## Corresponding source for the bundled translation engine
+
+The [Mozilla Remote Settings record](https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-wasm-v2/records) with ID ce71828c-5e7a-4024-8f18-03064bf0b9f0 identifies Bergamot 4.0 as release v0.6.0. The bundled compressed WASM matches SHA-256 327fcfc7b7e9d95f6fa0844ebf899cfc05469872ef02d3aef5783182839a6255.
+
+Obtain the [engine source](https://github.com/mozilla/translations/tree/1de4a085d3a7afb625c51a60aabb5ad298e4059f/inference) and [build script](https://github.com/mozilla/translations/blob/1de4a085d3a7afb625c51a60aabb5ad298e4059f/inference/scripts/build-wasm.py) with the following commands.
+
+~~~sh
+git clone https://github.com/mozilla/translations.git
+cd translations
+git checkout 1de4a085d3a7afb625c51a60aabb5ad298e4059f
+git submodule update --init --recursive
+~~~
+
+The [Firefox JavaScript loader](https://github.com/mozilla-firefox/firefox/blob/48d55cf7ec80093903e2ef7f58b61a84a22ef716/toolkit/components/translations/bergamot-translator/bergamot-translator.js) matches SHA-256 faff1ef6285b0d26f01787776fd49299dfb756ecb9688aa990c250e66797b47d. See MPL-2.0.txt for license terms.

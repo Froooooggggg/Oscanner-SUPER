@@ -124,14 +124,19 @@ internal fun AlbumTools(vm: DocumentViewModel, pages: List<Page>, initial: Int, 
                         Button({vm.longGroups(batch,LongTarget.Pdf);open=false},Modifier.weight(1f),contentPadding=PaddingValues(4.dp)){Text("PDF")}
                     }
                 } else if (!cropping) {
-                    val word = scope.all { it.originalPath.contains("/rebuild-") }
+                    val word = scope.all { it.rebuilt }
                     Text(if(selected.isEmpty()) stringResource(R.string.album_scope) else stringResource(R.string.album_count, selected.size, pages.size))
                     Text(stringResource(R.string.album_drag),style=MaterialTheme.typography.bodySmall)
                     AlbumGrid(pages,selected.toSet(),tap={ id ->
                         if(!selected.remove(id)) selected.add(id)
                     }, move={from,to -> if(enabled) vm.reorder(from,to)})
-                    androidx.compose.material3.TextButton({ open=false; vm.repair(ids) },enabled=enabled) {
-                        Text(stringResource(R.string.album_repair))
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                        TextButton({ open=false; vm.repair(ids,false) },enabled=enabled) {
+                            Text(stringResource(R.string.smart_flatten))
+                        }
+                        TextButton({ open=false; vm.repair(ids,true) },enabled=enabled) {
+                            Text(stringResource(R.string.force_flatten))
+                        }
                     }
                     if (!word) Text(stringResource(R.string.album_word_hint),style=MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
